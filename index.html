@@ -550,6 +550,12 @@ async function checkSingle(domain) {
           continue;
         }
 
+        // Empty body with 200 means proxy failed to reach target (allorigins behaviour) — skip
+        if (bodyText.trim() === '' && code === 200) {
+          proxySucceeded = false;
+          continue;
+        }
+
         // Treat 403/4xx/5xx as DOWN
         const httpOk = (code >= 200 && code < 400);
         if (!httpOk) {
