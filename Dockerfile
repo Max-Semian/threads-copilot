@@ -6,9 +6,12 @@ RUN rm -rf /usr/share/nginx/html/*
 # Copy app
 COPY index.html /usr/share/nginx/html/index.html
 
-# Custom nginx config for SPA with security headers
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# Use template — nginx entrypoint will run envsubst on it to inject $PORT
+COPY nginx.conf /etc/nginx/templates/default.conf.template
 
-EXPOSE 80
+# Railway injects PORT; default to 80 for local Docker
+ENV PORT=80
+
+EXPOSE ${PORT}
 
 CMD ["nginx", "-g", "daemon off;"]
