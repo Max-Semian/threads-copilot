@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Domain Uptime Monitor</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #22263a;
+      --border: #2e3350;
+      --accent: #4f8ef7;
+      --accent2: #6ee7b7;
+      --danger: #f87171;
+      --warn: #fbbf24;
+      --text: #e2e8f0;
+      --text2: #94a3b8;
+      --up: #22c55e;
+      --down: #ef4444;
+      --checking: #f59e0b;
+      --radius: 10px;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      padding: 20px;
+    }
+    a { color: var(--accent); }
+
+    /* ── Header ── */
+    header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    header h1 { font-size: 1.5rem; font-weight: 700; }
+    header .badge {
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.65rem;
+      padding: 2px 8px;
+      border-radius: 20px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+    }
+
+    /* ── Summary cards ── */
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+    }
+    .card .label { font-size: 0.75rem; color: var(--text2); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+    .card .value { font-size: 1.6rem; font-weight: 700; }
+    .card .value.up   { color: var(--up); }
+    .card .value.down { color: var(--down); }
+    .card .value.neutral { color: var(--text); }
+    .card .value.accent  { color: var(--accent); }
+
+    /* ── Controls ── */
+    .controls {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .controls h2 { font-size: 0.95rem; font-weight: 600; margin-bottom: 14px; color: var(--text2); text-transform: uppercase; letter-spacing: 0.05em; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+    .row:last-child { margin-bottom: 0; }
+    input[type="text"], textarea {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      padding: 9px 14px;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color .2s;
+    }
+    input[type="text"]:focus, textarea:focus { border-color: var(--accent); }
+    input[type="text"] { flex: 1; min-width: 200px; }
+    textarea { flex: 1; min-width: 200px; min-height: 90px; resize: vertical; font-family: monospace; font-size: 0.85rem; }
+
+    btn, button, .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 18px;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+      font-size: 0.88rem;
+      font-weight: 600;
+      transition: opacity .15s, transform .1s;
+      white-space: nowrap;
+    }
+    button:hover { opacity: 0.88; }
+    button:active { transform: scale(0.97); }
+    .btn-primary   { background: var(--accent);  color: #fff; }
+    .btn-success   { background: var(--up);       color: #fff; }
+    .btn-danger    { background: var(--down);     color: #fff; }
+    .btn-warning   { background: var(--warn);     color: #111; }
+    .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+    .btn-sm { padding: 5px 11px; font-size: 0.78rem; border-radius: 5px; }
+
+    /* ── Table ── */
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    table { width: 100%; border-collapse: collapse; }
+    thead th {
+      background: var(--surface2);
+      color: var(--text2);
+      font-size: 0.73rem;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      padding: 11px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    tbody tr {
+      border-bottom: 1px solid var(--border);
+      transition: background .2s;
+    }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: var(--surface2); }
+    tbody tr.row-down { background: rgba(239,68,68,0.08); }
+    tbody tr.row-down:hover { background: rgba(239,68,68,0.14); }
+    td {
+      padding: 11px 14px;
+      font-size: 0.88rem;
+      vertical-align: middle;
+    }
+    td.domain-cell { font-family: monospace; font-size: 0.85rem; color: var(--accent); font-weight: 600; }
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+    .status-up       { background: rgba(34,197,94,0.15);  color: var(--up);       }
+    .status-down     { background: rgba(239,68,68,0.15);  color: var(--down);     }
+    .status-checking { background: rgba(245,158,11,0.15); color: var(--checking); }
+    .status-unknown  { background: rgba(148,163,184,0.1); color: var(--text2);    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .dot.pulse { animation: pulse 1.2s infinite; }
+    @keyframes pulse {
+      0%,100% { opacity: 1; }
+      50%      { opacity: 0.25; }
+    }
+    .uptime-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .bar-bg {
+      flex: 1;
+      height: 6px;
+      background: var(--surface2);
+      border-radius: 3px;
+      overflow: hidden;
+      min-width: 50px;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 3px;
+      background: var(--up);
+      transition: width .5s;
+    }
+
+    /* ── Empty state ── */
+    .empty-state {
+      text-align: center;
+      padding: 56px 20px;
+      color: var(--text2);
+    }
+    .empty-state .icon { font-size: 3rem; margin-bottom: 12px; }
+    .empty-state p { font-size: 0.9rem; }
+
+    /* ── Toast ── */
+    #toast-container {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 1000;
+    }
+    .toast {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: 8px;
+      padding: 12px 16px;
+      font-size: 0.85rem;
+      max-width: 340px;
+      animation: slideIn .25s ease;
+      box-shadow: 0 4px 20px rgba(0,0,0,.4);
+    }
+    .toast.toast-danger { border-left-color: var(--down); }
+    .toast.toast-success { border-left-color: var(--up); }
+    @keyframes slideIn {
+      from { transform: translateX(120%); opacity: 0; }
+      to   { transform: translateX(0);   opacity: 1; }
+    }
+
+    /* ── Footer ── */
+    footer {
+      margin-top: 28px;
+      text-align: center;
+      font-size: 0.75rem;
+      color: var(--text2);
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 700px) {
+      body { padding: 12px; }
+      table { font-size: 0.8rem; }
+      td, thead th { padding: 8px 10px; }
+      .summary { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 480px) {
+      .col-resp { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🌐 Domain Uptime Monitor</h1>
+  <span class="badge">v1 · Browser</span>
+</header>
+
+<!-- Summary -->
+<div class="summary">
+  <div class="card">
+    <div class="label">Всего доменов</div>
+    <div class="value neutral" id="cnt-total">0</div>
+  </div>
+  <div class="card">
+    <div class="label">🟢 UP</div>
+    <div class="value up" id="cnt-up">0</div>
+  </div>
+  <div class="card">
+    <div class="label">🔴 DOWN</div>
+    <div class="value down" id="cnt-down">0</div>
+  </div>
+  <div class="card">
+    <div class="label">⚠ Нет данных</div>
+    <div class="value" style="color:var(--checking)" id="cnt-unreachable">0</div>
+  </div>
+  <div class="card">
+    <div class="label">Следующая проверка</div>
+    <div class="value accent" id="next-check">—</div>
+  </div>
+  <div class="card">
+    <div class="label">Последняя активность</div>
+    <div class="value neutral" id="last-activity" style="font-size:1rem">—</div>
+  </div>
+</div>
+
+<!-- Controls -->
+<div class="controls">
+  <h2>Управление доменами</h2>
+  <div class="row">
+    <input type="text" id="domain-input" placeholder="example.com или https://example.com" />
+    <button class="btn-primary" onclick="addDomainFromInput()">+ Добавить</button>
+    <button class="btn-success" onclick="checkAll()">⚡ Проверить сейчас</button>
+    <button class="btn-warning" id="mute-btn" onclick="toggleMute()">🔔 Заглушить</button>
+    <button class="btn-secondary" onclick="clearAll()">🗑 Очистить всё</button>
+  </div>
+  <div class="row">
+    <textarea id="bulk-input" placeholder="Массовый импорт — один домен на строку:&#10;google.com&#10;github.com&#10;example.com"></textarea>
+    <button class="btn-secondary" style="align-self:flex-end" onclick="importBulk()">↑ Импортировать</button>
+  </div>
+</div>
+
+<!-- Table -->
+<div class="table-wrap">
+  <table id="domains-table">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Домен</th>
+        <th>Статус</th>
+        <th class="col-resp">Код</th>
+        <th class="col-resp">Время (мс)</th>
+        <th class="col-resp">Последняя проверка</th>
+        <th>Аптайм</th>
+        <th>Действие</th>
+      </tr>
+    </thead>
+    <tbody id="table-body">
+      <tr>
+        <td colspan="8">
+          <div class="empty-state">
+            <div class="icon">📡</div>
+            <p>Добавьте домены для начала мониторинга</p>
+          </div>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<footer>
+  Запросы идут через CORS-прокси (allorigins.win). Аптайм считается за текущую сессию.
+  Автопроверка каждые <strong>5 минут</strong>.
+</footer>
+
+<div id="toast-container"></div>
+
+<script>
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  STATE
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+const STORAGE_KEY = 'dum_domains_v1';
+const CHECK_INTERVAL = 5 * 60 * 1000; // 5 min
+const TIMEOUT_MS = 10000;
+const PROXY_TIMEOUT_MS = 7000; // shorter to leave time for direct fallback
+const CORS_PROXIES = [
+  (url) => `https://api.allorigins.win/get?url=${encodeURIComponent(url)}`,
+  (url) => `https://corsproxy.io/?url=${encodeURIComponent(url)}`,
+  (url) => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`,
+];
+
+let domains = []; // { id, url, status, code, responseTime, lastCheck, checks, successes }
+let muted = false;
+let audioCtx = null;
+let nextCheckAt = null;
+let countdownTimer = null;
+let autoCheckTimer = null;
+let userInteracted = false;
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  INIT
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+document.addEventListener('DOMContentLoaded', () => {
+  loadFromStorage();
+  renderTable();
+  updateSummary();
+  scheduleNextCheck();
+  document.addEventListener('click', () => { userInteracted = true; }, { once: true });
+  document.getElementById('domain-input').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') addDomainFromInput();
+  });
+});
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  STORAGE
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function saveToStorage() {
+  const toSave = domains.map(({ id, url }) => ({ id, url }));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+}
+
+function loadFromStorage() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    domains = saved.map((d) => makeDomain(d.url, d.id));
+  } catch (e) {
+    console.warn('Storage load error', e);
+  }
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  DOMAIN MODEL
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function makeDomain(url, id) {
+  url = normalizeUrl(url);
+  return {
+    id: id || `d_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    url,
+    status: 'unknown',
+    code: null,
+    responseTime: null,
+    lastCheck: null,
+    checks: 0,
+    successes: 0,
+    wasPreviouslyDown: false,
+  };
+}
+
+function normalizeUrl(raw) {
+  raw = raw.trim();
+  if (!raw) return '';
+  if (!/^https?:\/\//i.test(raw)) raw = 'https://' + raw;
+  return raw;
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  ADD / REMOVE
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function addDomainFromInput() {
+  const input = document.getElementById('domain-input');
+  const val = input.value.trim();
+  if (!val) return;
+  const url = normalizeUrl(val);
+  if (domains.some((d) => d.url === url)) {
+    toast('Домен уже в списке', 'warn');
+    return;
+  }
+  const d = makeDomain(url);
+  domains.push(d);
+  saveToStorage();
+  renderTable();
+  updateSummary();
+  input.value = '';
+  // Немедленная проверка нового домена
+  checkSingle(d).then(() => {
+    renderTable();
+    updateSummary();
+  });
+  toast(`Добавлен: ${url}`, 'success');
+}
+
+function removeDomain(id) {
+  domains = domains.filter((d) => d.id !== id);
+  saveToStorage();
+  renderTable();
+  updateSummary();
+}
+
+function importBulk() {
+  const text = document.getElementById('bulk-input').value;
+  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+  let added = 0;
+  lines.forEach((line) => {
+    const url = normalizeUrl(line);
+    if (!url || domains.some((d) => d.url === url)) return;
+    domains.push(makeDomain(url));
+    added++;
+  });
+  if (added === 0) { toast('Нет новых доменов для добавления', 'warn'); return; }
+  saveToStorage();
+  renderTable();
+  updateSummary();
+  document.getElementById('bulk-input').value = '';
+  toast(`Добавлено ${added} доменов. Запускаю проверку...`, 'success');
+  checkAll();
+}
+
+function clearAll() {
+  if (!domains.length) return;
+  if (!confirm('Удалить все домены из списка?')) return;
+  domains = [];
+  saveToStorage();
+  renderTable();
+  updateSummary();
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  ERROR BODY PATTERNS (500-in-200)
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+const BODY_ERROR_PATTERNS = [
+  /error establishing a database connection/i,
+  /database connection error/i,
+  /too many connections/i,
+  /can't connect to (local )?mysql/i,
+  /access denied for user/i,
+  /fatal error/i,
+  /internal server error/i,
+  /service unavailable/i,
+  /wordpress database error/i,
+  /mysqli_connect\(\)/i,
+  /pg_connect\(\)/i,
+  /sqlite.*unable to open/i,
+  // Cloudflare errors
+  /dns points to prohibited ip/i,
+  /error\s*(code[:\s]*)?\s*1000/i,
+  /error\s*(code[:\s]*)?\s*1001/i,
+  /error\s*(code[:\s]*)?\s*1002/i,
+  /cloudflare.*error/i,
+  /this site can.{0,10}t be reached/i,
+  /web server is down/i,
+  /connection timed out/i,
+  /origin is unreachable/i,
+  /ssl handshake failed/i,
+];
+
+function bodyHasError(text) {
+  return BODY_ERROR_PATTERNS.some((re) => re.test(text));
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  CHECK LOGIC
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+async function checkSingle(domain) {
+  domain.status = 'checking';
+  domain.errorHint = null;
+  renderRow(domain);
+
+  const start = performance.now();
+  let code = 0;
+  let ok = false;
+
+  try {
+    let proxySucceeded = false;
+
+    // Primary: CORS proxy — gives real HTTP code + response body
+    for (const proxyFn of CORS_PROXIES) {
+      try {
+        const proxyUrl = proxyFn(domain.url);
+        const ctrl2 = new AbortController();
+        const tid2 = setTimeout(() => ctrl2.abort(), PROXY_TIMEOUT_MS);
+        const res2 = await fetch(proxyUrl, { signal: ctrl2.signal });
+        clearTimeout(tid2);
+
+        // allorigins always returns 200 wrapping the target; non-ok means proxy itself failed
+        if (!res2.ok) continue;
+
+        let bodyText = '';
+        try {
+          const json = await res2.json();
+          code = json.status?.http_code ?? res2.status;
+          bodyText = json.contents || '';
+        } catch {
+          bodyText = await res2.text().catch(() => '');
+          code = res2.status;
+        }
+
+        proxySucceeded = true;
+
+        // code === 0 means proxy itself couldn't fetch the target (indeterminate) — skip
+        if (code === 0) {
+          proxySucceeded = false;
+          continue;
+        }
+
+        // Treat 403/4xx/5xx as DOWN
+        const httpOk = (code >= 200 && code < 400);
+        if (!httpOk) {
+          ok = false;
+          domain.errorHint = `HTTP ${code}`;
+        } else if (bodyHasError(bodyText)) {
+          ok = false;
+          const matched = BODY_ERROR_PATTERNS.find((re) => re.test(bodyText));
+          domain.errorHint = bodyText.match(matched)?.[0]?.slice(0, 60) || 'Body error detected';
+        } else {
+          ok = true;
+        }
+        break;
+      } catch { /* try next proxy */ }
+    }
+
+    // If all proxies failed — try direct no-cors to check network reachability
+    if (!proxySucceeded) {
+      const ctrl = new AbortController();
+      const tid = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+      try {
+        await fetch(domain.url, { method: 'HEAD', signal: ctrl.signal, mode: 'no-cors' });
+        clearTimeout(tid);
+        // Opaque response: server is network-reachable but proxy couldn't verify content
+        // Mark as 'unreachable' (yellow) — not confirmed UP, not DOWN
+        domain.status = 'unreachable';
+        code = 0;
+        ok = false; // don't count as success in uptime
+        domain.errorHint = 'Прокси не прошёл, прямой доступ ОК';
+      } catch (directErr) {
+        clearTimeout(tid);
+        // Both proxy and direct fail — truly unreachable
+        ok = false;
+        code = 0;
+        domain.errorHint = 'Сервер недоступен';
+      }
+    }
+  } catch (e) {
+    ok = false; code = 0;
+  }
+
+  const elapsed = Math.round(performance.now() - start);
+  domain.responseTime = elapsed;
+  domain.code = code;
+  domain.lastCheck = new Date();
+  domain.checks++;
+  if (ok) domain.successes++;
+  if (!domain.status || domain.status === 'checking') {
+    domain.status = ok ? 'up' : 'down';
+  }
+
+  // Sound alert — only for confirmed DOWN (not unreachable/unknown)
+  if (domain.status === 'down') {
+    playAlert();
+  }
+
+  return domain;
+}
+
+async function checkAll() {
+  if (!domains.length) { toast('Нет доменов для проверки', 'warn'); return; }
+  toast(`Проверяю ${domains.length} доменов...`);
+  const results = await Promise.allSettled(domains.map((d) => checkSingle(d)));
+  renderTable();
+  updateSummary();
+  setLastActivity();
+  const downList = domains.filter((d) => d.status === 'down');
+  if (downList.length) {
+    toast(`🔴 DOWN: ${downList.map((d) => new URL(d.url).hostname).join(', ')}`, 'danger');
+  } else {
+    toast('✅ Все домены UP', 'success');
+  }
+  scheduleNextCheck();
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  AUTO CHECK SCHEDULE
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function scheduleNextCheck() {
+  clearInterval(autoCheckTimer);
+  clearInterval(countdownTimer);
+  nextCheckAt = Date.now() + CHECK_INTERVAL;
+  autoCheckTimer = setTimeout(() => {
+    checkAll();
+  }, CHECK_INTERVAL);
+  startCountdown();
+}
+
+function startCountdown() {
+  clearInterval(countdownTimer);
+  countdownTimer = setInterval(() => {
+    const remaining = Math.max(0, nextCheckAt - Date.now());
+    const m = String(Math.floor(remaining / 60000)).padStart(2, '0');
+    const s = String(Math.floor((remaining % 60000) / 1000)).padStart(2, '0');
+    document.getElementById('next-check').textContent = `${m}:${s}`;
+    if (remaining === 0) clearInterval(countdownTimer);
+  }, 1000);
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  RENDER
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function renderTable() {
+  const tbody = document.getElementById('table-body');
+  if (!domains.length) {
+    tbody.innerHTML = `
+      <tr><td colspan="8">
+        <div class="empty-state">
+          <div class="icon">📡</div>
+          <p>Добавьте домены для начала мониторинга</p>
+        </div>
+      </td></tr>`;
+    return;
+  }
+  tbody.innerHTML = domains.map((d, i) => rowHTML(d, i + 1)).join('');
+}
+
+function renderRow(domain) {
+  const idx = domains.findIndex((d) => d.id === domain.id);
+  if (idx === -1) return;
+  const row = document.querySelector(`tr[data-id="${domain.id}"]`);
+  if (row) row.outerHTML = rowHTML(domain, idx + 1);
+  else renderTable();
+}
+
+function rowHTML(d, num) {
+  const statusBadge = statusHTML(d.status);
+  const uptime = d.checks ? Math.round((d.successes / d.checks) * 100) : null;
+  const uptimeColor = uptime === null ? '#94a3b8' : uptime >= 90 ? '#22c55e' : uptime >= 50 ? '#f59e0b' : '#ef4444';
+  const uptimeBar = uptime !== null
+    ? `<div class="uptime-bar">
+        <div class="bar-bg"><div class="bar-fill" style="width:${uptime}%;background:${uptimeColor}"></div></div>
+        <span style="color:${uptimeColor};font-weight:700;min-width:38px">${uptime}%</span>
+       </div>`
+    : '<span style="color:var(--text2)">—</span>';
+
+  const hostname = (() => { try { return new URL(d.url).hostname; } catch { return d.url; } })();
+
+  return `
+    <tr data-id="${d.id}" class="${d.status === 'down' ? 'row-down' : ''}">
+      <td style="color:var(--text2)">${num}</td>
+      <td class="domain-cell"><a href="${escHtml(d.url)}" target="_blank" rel="noopener noreferrer">${escHtml(hostname)}</a></td>
+      <td>${statusBadge}${d.errorHint ? `<br><span style="font-size:0.7rem;color:var(--danger);opacity:.85" title="${escHtml(d.errorHint)}">⚠ ${escHtml(d.errorHint.length > 40 ? d.errorHint.slice(0,40)+'…' : d.errorHint)}</span>` : ''}</td>
+      <td class="col-resp" style="color:var(--text2)">${d.code !== null ? d.code : '—'}</td>
+      <td class="col-resp" style="color:var(--text2)">${d.responseTime !== null ? d.responseTime + ' ms' : '—'}</td>
+      <td class="col-resp" style="color:var(--text2)">${d.lastCheck ? fmtTime(d.lastCheck) : '—'}</td>
+      <td>${uptimeBar}</td>
+      <td><button class="btn-danger btn-sm" onclick="removeDomain('${d.id}')">✕ Удалить</button></td>
+    </tr>`;
+}
+
+function statusHTML(status) {
+  switch (status) {
+    case 'up':       return `<span class="status-badge status-up"><span class="dot"></span>UP</span>`;
+    case 'down':     return `<span class="status-badge status-down"><span class="dot"></span>DOWN</span>`;
+    case 'checking':     return `<span class="status-badge status-checking"><span class="dot pulse"></span>Проверка...</span>`;
+    case 'unreachable':  return `<span class="status-badge status-checking"><span class="dot"></span>⚠ Нет данных</span>`;
+    default:             return `<span class="status-badge status-unknown"><span class="dot"></span>—</span>`;
+  }
+}
+
+function updateSummary() {
+  document.getElementById('cnt-total').textContent = domains.length;
+  document.getElementById('cnt-up').textContent   = domains.filter((d) => d.status === 'up').length;
+  document.getElementById('cnt-down').textContent = domains.filter((d) => d.status === 'down').length;
+  const unreachable = domains.filter((d) => d.status === 'unreachable').length;
+  const unrEl = document.getElementById('cnt-unreachable');
+  if (unrEl) unrEl.textContent = unreachable;
+}
+
+function setLastActivity() {
+  document.getElementById('last-activity').textContent = fmtTime(new Date());
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  SOUND ALERT (Web Audio API)
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function getAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+function playAlert() {
+  if (muted || !userInteracted) return;
+  try {
+    const ctx = getAudioCtx();
+    // Three descending beeps
+    [[880, 0], [660, 0.15], [440, 0.3]].forEach(([freq, delay]) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, ctx.currentTime + delay);
+      gain.gain.setValueAtTime(0.35, ctx.currentTime + delay);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + 0.12);
+      osc.start(ctx.currentTime + delay);
+      osc.stop(ctx.currentTime + delay + 0.12);
+    });
+  } catch (e) {
+    console.warn('Audio error', e);
+  }
+}
+
+function toggleMute() {
+  muted = !muted;
+  document.getElementById('mute-btn').textContent = muted ? '🔕 Включить звук' : '🔔 Заглушить';
+  toast(muted ? '🔕 Звук отключён' : '🔔 Звук включён');
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  TOAST
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function toast(msg, type = 'info') {
+  const el = document.createElement('div');
+  el.className = `toast${type === 'danger' ? ' toast-danger' : type === 'success' ? ' toast-success' : ''}`;
+  el.textContent = msg;
+  document.getElementById('toast-container').appendChild(el);
+  setTimeout(() => el.remove(), 4000);
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  UTILS
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function fmtTime(date) {
+  return date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
+function escHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+</script>
+</body>
+</html>
