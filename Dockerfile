@@ -1,4 +1,4 @@
-FROM python:3.12-slim AS builder
+FROM python:3.12-slim
 
 WORKDIR /app
 
@@ -15,6 +15,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy application code
 COPY threads_platform/ .
+
+# Copy frontend (SPA) — mounted at /frontend in the container
+COPY frontend/ /frontend/
 
 # Entrypoint
 COPY threads_platform/entrypoint.sh /app/entrypoint.sh

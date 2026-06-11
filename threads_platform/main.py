@@ -1,4 +1,5 @@
 import logging
+import os
 import time
 from contextlib import asynccontextmanager
 from typing import Callable
@@ -6,6 +7,7 @@ from typing import Callable
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
@@ -119,7 +121,7 @@ app.middleware("http")(optional_auth_middleware)
 # 4. 5xx catch & notify
 app.middleware("http")(catch_5xx_middleware)
 
-# Register routers
+# Register routers first (they take priority over StaticFiles)
 app.include_router(posts_router)
 app.include_router(analytics_router)
 app.include_router(leads_router)
@@ -127,23 +129,13 @@ app.include_router(webhooks_router)
 app.include_router(reports_router)
 app.include_router(ads_router)
 
-
-@app.get("/")
-@limiter.limit("60/minute")
-async def root(request: Request):
-    return {
-        "service": "Threads API Platform",
-        "version": "1.0.0",
-        "endpoints": {
-            "posts": "/posts/*",
-            "analytics": "/analytics/*",
-            "leads": "/leads/*",
-            "webhooks": "/webhooks/*",
-            "reports": "/reports/*",
-            "ads": "/ads/*",
-        },
-    }
-
+# Mount frontend static files (SPA) — catches any non-API paths
+frontend_dir = "/frontend"
+if os.path.isdir(frontend_dir):
+    app.mount("/", StaticFiles(directory=frontend_dir, html=True), name="frontend")
+    logger.info(f"Frontend mounted from {frontend_dir}")
+else:
+    logger.warning(f"Frontend directory not found at {frontend_dir} — serving API only")
 
 @app.get("/health")
 async def health():

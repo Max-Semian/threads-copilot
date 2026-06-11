@@ -1,4 +1,5 @@
 *
 !threads_platform/**
+!frontend/**
 !Dockerfile
 !railway.json
