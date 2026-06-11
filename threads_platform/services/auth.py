@@ -12,6 +12,7 @@ logger = logging.getLogger(__name__)
 # Public paths that don't require auth
 PUBLIC_PATHS = [
     "/health",
+    "/auth/login",
     "/webhooks/threads",
     "/docs",
     "/redoc",

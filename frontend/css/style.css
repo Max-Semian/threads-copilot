@@ -34,6 +34,8 @@ body {
   top: 0;
   height: 100vh;
   overflow-y: auto;
+  display: flex;
+  flex-direction: column;
 }
 
 .sidebar-header h1 {
@@ -43,7 +45,7 @@ body {
   color: var(--accent);
 }
 
-.nav-list { list-style: none; }
+.nav-list { list-style: none; flex: 1; display: flex; flex-direction: column; }
 
 .nav-link {
   display: flex;
@@ -284,6 +286,32 @@ textarea { resize: vertical; min-height: 80px; }
   font-size: 0.75rem;
   color: var(--text2);
   text-transform: uppercase;
+}
+
+/* Login Screen */
+.login-overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+}
+
+.login-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  padding: 2.5rem;
+  max-width: 380px;
+  width: 90%;
+}
+
+.login-card h1 {
+  font-size: 1.3rem;
+  color: var(--accent);
+  margin-bottom: 0.25rem;
 }
 
 /* Responsive */

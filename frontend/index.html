@@ -8,28 +8,48 @@
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-  <nav class="sidebar">
-    <div class="sidebar-header">
-      <h1>Threads Platform</h1>
+  <!-- Login Screen -->
+  <div class="login-overlay" id="login-screen">
+    <div class="login-card">
+      <h1>🔐 Threads Platform</h1>
+      <p style="color:var(--text2);margin-bottom:1.5rem;font-size:0.9rem">Enter password to continue</p>
+      <div class="form-group" style="margin-bottom:1rem">
+        <label>Password</label>
+        <input type="password" id="login-password" placeholder="Enter API password" onkeydown="if(event.key==='Enter')doLogin()" />
+      </div>
+      <button class="btn-primary" onclick="doLogin()" style="width:100%;justify-content:center">Sign In</button>
+      <div id="login-error" style="color:var(--danger);margin-top:0.75rem;font-size:0.85rem"></div>
     </div>
-    <ul class="nav-list">
-      <li><a href="#dashboard" class="nav-link active" data-section="dashboard">📊 Dashboard</a></li>
-      <li><a href="#posts" class="nav-link" data-section="posts">📝 Posts</a></li>
-      <li><a href="#analytics" class="nav-link" data-section="analytics">📈 Analytics</a></li>
-      <li><a href="#leads" class="nav-link" data-section="leads">👥 Leads</a></li>
-      <li><a href="#ads" class="nav-link" data-section="ads">📢 Ads</a></li>
-      <li><a href="#reports" class="nav-link" data-section="reports">📄 Reports</a></li>
-    </ul>
-  </nav>
+  </div>
 
-  <main class="main-content" id="main-content">
-    <div class="section" id="section-dashboard"></div>
-    <div class="section hidden" id="section-posts"></div>
-    <div class="section hidden" id="section-analytics"></div>
-    <div class="section hidden" id="section-leads"></div>
-    <div class="section hidden" id="section-ads"></div>
-    <div class="section hidden" id="section-reports"></div>
-  </main>
+  <!-- Main App (hidden until login) -->
+  <div id="app-root" class="hidden">
+    <nav class="sidebar">
+      <div class="sidebar-header">
+        <h1>Threads Platform</h1>
+      </div>
+      <ul class="nav-list">
+        <li><a href="#dashboard" class="nav-link active" data-section="dashboard">📊 Dashboard</a></li>
+        <li><a href="#posts" class="nav-link" data-section="posts">📝 Posts</a></li>
+        <li><a href="#analytics" class="nav-link" data-section="analytics">📈 Analytics</a></li>
+        <li><a href="#leads" class="nav-link" data-section="leads">👥 Leads</a></li>
+        <li><a href="#ads" class="nav-link" data-section="ads">📢 Ads</a></li>
+        <li><a href="#reports" class="nav-link" data-section="reports">📄 Reports</a></li>
+        <li style="margin-top:auto;border-top:1px solid var(--border);padding-top:0.5rem">
+          <a href="#" class="nav-link" onclick="logout()" style="color:var(--danger)">🚪 Logout</a>
+        </li>
+      </ul>
+    </nav>
+
+    <main class="main-content" id="main-content">
+      <div class="section" id="section-dashboard"></div>
+      <div class="section hidden" id="section-posts"></div>
+      <div class="section hidden" id="section-analytics"></div>
+      <div class="section hidden" id="section-leads"></div>
+      <div class="section hidden" id="section-ads"></div>
+      <div class="section hidden" id="section-reports"></div>
+    </main>
+  </div>
 
   <div class="toast-container" id="toast"></div>
   <div class="modal-overlay hidden" id="post-modal">

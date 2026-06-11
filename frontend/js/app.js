@@ -1,4 +1,35 @@
 document.addEventListener('DOMContentLoaded', () => {
+  // Check auth
+  if (!isLoggedIn()) {
+    document.getElementById('login-screen').classList.remove('hidden');
+    document.getElementById('app-root').classList.add('hidden');
+    return;
+  }
+  document.getElementById('login-screen').classList.add('hidden');
+  document.getElementById('app-root').classList.remove('hidden');
+  initApp();
+});
+
+async function doLogin() {
+  const password = document.getElementById('login-password').value;
+  const errorEl = document.getElementById('login-error');
+  errorEl.textContent = '';
+  if (!password) { errorEl.textContent = 'Enter password'; return; }
+  try {
+    const data = await api('/auth/login', {
+      method: 'POST',
+      body: { password },
+    });
+    setToken(data.token);
+    document.getElementById('login-screen').classList.add('hidden');
+    document.getElementById('app-root').classList.remove('hidden');
+    initApp();
+  } catch (e) {
+    errorEl.textContent = e.message || 'Login failed';
+  }
+}
+
+function initApp() {
   function navigate() {
     const hash = location.hash.slice(1) || 'dashboard';
     document.querySelectorAll('.section').forEach(el => el.classList.add('hidden'));
@@ -12,7 +43,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   window.addEventListener('hashchange', navigate);
   navigate();
-});
+}
 
 function renderSection(name) {
   switch (name) {

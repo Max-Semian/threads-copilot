@@ -1,9 +1,36 @@
 const API_BASE = window.location.origin;
 
+function getToken() {
+  return sessionStorage.getItem('api_token');
+}
+
+function setToken(token) {
+  if (token) sessionStorage.setItem('api_token', token);
+  else sessionStorage.removeItem('api_token');
+}
+
+function isLoggedIn() {
+  return !!getToken();
+}
+
+function logout() {
+  setToken(null);
+  window.location.hash = '';
+  window.location.reload();
+}
+
 async function api(path, options = {}) {
   const url = `${API_BASE}${path}`;
+  const headers = { 'Content-Type': 'application/json', ...options.headers };
+
+  // Attach Bearer token if available and not the login endpoint
+  const token = getToken();
+  if (token && !path.startsWith('/auth/login')) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
   const config = {
-    headers: { 'Content-Type': 'application/json', ...options.headers },
+    headers,
     ...options,
   };
   if (config.body && typeof config.body === 'object' && !(config.body instanceof FormData)) {
