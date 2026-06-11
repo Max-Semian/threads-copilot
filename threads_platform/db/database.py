@@ -8,7 +8,9 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 
 def init_db():
-    """Create all tables. Use with Alembic in prod, but fine for dev/bootstrap."""
+    """Create all tables for development/bootstrap.
+    For production, use: alembic upgrade head
+    """
     Base.metadata.create_all(bind=engine)
 
 

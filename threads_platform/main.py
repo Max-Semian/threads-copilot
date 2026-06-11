@@ -1,11 +1,18 @@
 import logging
+import time
 from contextlib import asynccontextmanager
+from typing import Callable
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.util import get_remote_address
+from slowapi.errors import RateLimitExceeded
 
 from db.database import init_db
 from config import settings
+from services.auth import optional_auth_middleware
 
 from api.threads import router as posts_router
 from api.analytics import router as analytics_router
@@ -19,6 +26,59 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
 logger = logging.getLogger(__name__)
+
+# Rate limiter
+limiter = Limiter(key_func=get_remote_address, default_limits=["200/minute"])
+
+
+def notify_telegram_5xx(method: str, path: str, status_code: int, detail: str, elapsed: float):
+    """Send 5xx alert to Telegram."""
+    if not settings.telegram_bot_token or not settings.telegram_chat_id:
+        return
+    try:
+        from telegram import Bot
+        import asyncio
+
+        msg = (
+            f"🔴 *5xx Error Alert*\n"
+            f"`{method} {path}`\n"
+            f"Status: {status_code}\n"
+            f"Time: {elapsed:.2f}s\n"
+            f"Details: {detail[:300]}"
+        )
+
+        async def send():
+            bot = Bot(settings.telegram_bot_token)
+            await bot.send_message(chat_id=settings.telegram_chat_id, text=msg, parse_mode="Markdown")
+
+        asyncio.run(send())
+    except Exception as e:
+        logger.warning(f"Failed to send 5xx alert to Telegram: {e}")
+
+
+async def catch_5xx_middleware(request: Request, call_next: Callable):
+    """Middleware: catch 5xx errors, log them, and notify Telegram."""
+    start = time.time()
+    try:
+        response = await call_next(request)
+        elapsed = time.time() - start
+        if response.status_code >= 500:
+            # Read response body if possible
+            detail = "Internal server error"
+            try:
+                body = await request.json()
+                if isinstance(body, dict):
+                    detail = body.get("detail", body.get("message", str(body)[:200]))
+            except Exception:
+                pass
+            logger.error(f"5xx: {request.method} {request.url.path} -> {response.status_code} ({elapsed:.2f}s)")
+            notify_telegram_5xx(request.method, request.url.path, response.status_code, detail, elapsed)
+        return response
+    except Exception as exc:
+        elapsed = time.time() - start
+        logger.exception(f"Unhandled exception: {request.method} {request.url.path} ({elapsed:.2f}s)")
+        notify_telegram_5xx(request.method, request.url.path, 500, str(exc)[:300], elapsed)
+        return JSONResponse(status_code=500, content={"detail": "Internal server error"})
 
 
 @asynccontextmanager
@@ -38,6 +98,9 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# --- Middleware stack (order matters: outer first) ---
+
+# 1. CORS
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -45,6 +108,16 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# 2. Rate limiter
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+# 3. Auth middleware (applied as a middleware instead of global Depends for simplicity)
+app.middleware("http")(optional_auth_middleware)
+
+# 4. 5xx catch & notify
+app.middleware("http")(catch_5xx_middleware)
 
 # Register routers
 app.include_router(posts_router)
@@ -56,7 +129,8 @@ app.include_router(ads_router)
 
 
 @app.get("/")
-async def root():
+@limiter.limit("60/minute")
+async def root(request: Request):
     return {
         "service": "Threads API Platform",
         "version": "1.0.0",

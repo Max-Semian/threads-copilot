@@ -17,6 +17,7 @@ from apscheduler.triggers.interval import IntervalTrigger
 
 from db.database import SessionLocal, init_db
 from services.token_manager import TokenManager
+from services.retry import retry_with_backoff
 from config import settings
 
 logger = logging.getLogger(__name__)
@@ -69,7 +70,10 @@ def publish_queued_posts():
                     logger.error(f"Unsupported type: {post.post_type}")
                     return
 
-                threads_id = await client.publish_container(container_id)
+                threads_id = await retry_with_backoff(
+                    client.publish_container, container_id,
+                    max_retries=3, base_delay=2.0,
+                )
                 post.status = PostStatus.PUBLISHED
                 post.threads_post_id = threads_id
                 post.published_at = datetime.utcnow()

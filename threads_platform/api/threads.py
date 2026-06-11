@@ -1,5 +1,5 @@
 import logging
-from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
+from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks, Request
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
 from typing import Optional, List
@@ -8,6 +8,7 @@ from db.database import get_db
 from services.token_manager import TokenManager
 from services.threads_client import ThreadsClient
 from services.content_gen import ContentGenerator
+from services.retry import retry_with_backoff
 from models.post import Post, PostStatus, PostType
 from models.post_metric import PostMetric
 from config import settings
@@ -87,8 +88,11 @@ async def publish_post(post_data: PostCreate, background_tasks: BackgroundTasks,
         else:
             raise HTTPException(status_code=400, detail=f"Unsupported post_type: {post_data.post_type}")
 
-        # Step 2: Publish
-        threads_post_id = await client.publish_container(container_id)
+        # Step 2: Publish with retry (3 attempts, exponential backoff)
+        threads_post_id = await retry_with_backoff(
+            client.publish_container, container_id,
+            max_retries=3, base_delay=2.0,
+        )
 
         # Save to DB
         post = Post(
@@ -105,7 +109,7 @@ async def publish_post(post_data: PostCreate, background_tasks: BackgroundTasks,
         return {"container_id": container_id, "threads_post_id": threads_post_id, "status": "published"}
 
     except Exception as e:
-        logger.error(f"Publish failed: {e}")
+        logger.error(f"Publish failed after retries: {e}")
         raise HTTPException(status_code=500, detail=f"Publish failed: {str(e)}")
     finally:
         await client.close()
@@ -151,6 +155,63 @@ async def reject_post(post_id: int, db: Session = Depends(get_db)):
     post.status = PostStatus.REJECTED
     db.commit()
     return {"id": post.id, "status": "rejected"}
+
+
+@router.post("/{post_id}/publish", response_model=dict)
+async def publish_post_from_db(post_id: int, db: Session = Depends(get_db)):
+    """
+    Publish an existing approved post from the database immediately.
+    Matches the plan: POST /posts/{id}/publish
+    """
+    post = db.query(Post).filter(Post.id == post_id).first()
+    if not post:
+        raise HTTPException(status_code=404, detail="Post not found")
+
+    if post.status != PostStatus.APPROVED and post.status != PostStatus.PENDING:
+        raise HTTPException(status_code=400, detail=f"Post status is {post.status.value}, expected 'approved' or 'pending'")
+
+    token_mgr = get_token_manager(db)
+    token = token_mgr.check_and_refresh()
+    if not token:
+        raise HTTPException(status_code=401, detail="No valid access token")
+
+    client = ThreadsClient(token)
+    try:
+        # Step 1: Create container
+        if post.post_type == PostType.TEXT:
+            container_id = await client.create_text_container(post.text)
+        elif post.post_type == PostType.IMAGE:
+            container_id = await client.create_image_container(post.image_url, post.text)
+        elif post.post_type == PostType.VIDEO:
+            container_id = await client.create_video_container(post.image_url, post.text)
+        else:
+            raise HTTPException(status_code=400, detail=f"Unsupported post_type: {post.post_type}")
+
+        # Step 2: Publish with retry (3 attempts, exponential backoff)
+        threads_post_id = await retry_with_backoff(
+            client.publish_container, container_id,
+            max_retries=3, base_delay=2.0,
+        )
+
+        post.status = PostStatus.PUBLISHED
+        post.threads_post_id = threads_post_id
+        post.published_at = __import__("datetime").datetime.utcnow()
+        db.commit()
+
+        return {
+            "id": post.id,
+            "container_id": container_id,
+            "threads_post_id": threads_post_id,
+            "status": "published",
+        }
+
+    except Exception as e:
+        post.status = PostStatus.FAILED
+        db.commit()
+        logger.error(f"Publish post {post_id} failed after retries: {e}")
+        raise HTTPException(status_code=500, detail=f"Publish failed: {str(e)}")
+    finally:
+        await client.close()
 
 
 @router.get("/{post_id}", response_model=PostResponse)

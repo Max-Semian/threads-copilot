@@ -8,6 +8,7 @@ from typing import Optional
 from db.database import get_db
 from models.post import Post, PostStatus
 from models.post_metric import PostMetric
+from models.ad_campaign import AdCampaign, CampaignStatus
 from services.token_manager import TokenManager
 from services.threads_client import ThreadsClient
 
@@ -79,6 +80,45 @@ async def get_top_posts(
         {"post_id": r.post_id, "text": r.text[:100] if r.text else "", metric: r.value}
         for r in results
     ]
+
+
+@router.get("/ads", response_model=dict)
+async def get_ads_analytics(
+    days: int = Query(7, ge=1, le=90),
+    db: Session = Depends(get_db),
+):
+    """Get aggregated ad campaign analytics for the period."""
+    from sqlalchemy import func
+    since = date.today() - timedelta(days=days)
+    stats = (
+        db.query(
+            func.sum(AdCampaign.impressions).label("impressions"),
+            func.sum(AdCampaign.clicks).label("clicks"),
+            func.sum(AdCampaign.spend).label("spend"),
+            func.sum(AdCampaign.leads_count).label("leads_count"),
+            func.count(AdCampaign.id).label("campaigns"),
+        )
+        .filter(AdCampaign.created_at >= since)
+        .first()
+    )
+    impressions = stats.impressions or 0
+    clicks = stats.clicks or 0
+    spend = stats.spend or 0.0
+    leads = stats.leads_count or 0
+    campaigns = stats.campaigns or 0
+
+    return {
+        "period_days": days,
+        "campaigns": campaigns,
+        "impressions": impressions,
+        "clicks": clicks,
+        "ctr": round(clicks / impressions * 100, 2) if impressions else 0,
+        "spend": round(spend, 2),
+        "cpc": round(spend / clicks, 2) if clicks else 0,
+        "cpm": round(spend / impressions * 1000, 2) if impressions else 0,
+        "leads": leads,
+        "cost_per_lead": round(spend / leads, 2) if leads else 0,
+    }
 
 
 @router.get("/summary")
