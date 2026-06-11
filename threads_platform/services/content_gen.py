@@ -51,7 +51,7 @@ class ContentGenerator:
             )
         genai.configure(api_key=settings.gemini_api_key)
         self.model = genai.GenerativeModel(
-            "gemini-1.5-flash",
+            "gemini-2.5-flash",
             generation_config=genai.types.GenerationConfig(
                 temperature=0.9,
                 top_p=0.95,
