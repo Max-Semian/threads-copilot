@@ -50,6 +50,11 @@ async def optional_auth_middleware(request: Request, call_next):
     if path.startswith("/webhooks") and request.method == "GET":
         return await call_next(request)
 
+    # Skip auth for SPA/static GET requests (not API routes)
+    API_PREFIXES = ("/posts", "/analytics", "/leads", "/webhooks", "/reports", "/ads", "/auth", "/health")
+    if request.method == "GET" and not path.startswith(API_PREFIXES):
+        return await call_next(request)
+
     # Apply auth
     token = settings.api_bearer_token
     if token and token != "change-me":
