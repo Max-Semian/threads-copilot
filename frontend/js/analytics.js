@@ -13,6 +13,11 @@ async function renderAnalytics() {
     el.innerHTML = `
       <h2>📈 Analytics</h2>
 
+      <div style="margin-bottom:1rem">
+        <button class="btn-primary" id="btn-sync" onclick="syncAnalytics()">🔄 Sync Stats from Threads</button>
+        <span id="sync-result" style="margin-left:0.75rem;color:var(--text2);font-size:0.9rem"></span>
+      </div>
+
       <div class="metric-row">
         <div class="metric-card">
           <div class="metric-value">${summary.published_posts || 0}</div>
@@ -23,8 +28,8 @@ async function renderAnalytics() {
           <div class="metric-label">Views 7d</div>
         </div>
         <div class="metric-card">
-          <div class="metric-value">${summary.total_leads || 0}</div>
-          <div class="metric-label">Leads</div>
+          <div class="metric-value">${summary.replies_last_7d || 0}</div>
+          <div class="metric-label">Replies 7d</div>
         </div>
         <div class="metric-card">
           <div class="metric-value">${summary.pending_posts || 0}</div>
@@ -43,7 +48,7 @@ async function renderAnalytics() {
           <div class="card-title">Top Posts by Views</div>
           ${top.length === 0 ? '<div class="empty-state">No data</div>' : top.map((p, i) => `
             <div style="padding:0.4rem 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between">
-              <span>#${i+1} ${(p.text || '').slice(0, 50)}</span>
+              <span>#${i+1} ${p.title || (p.text || '').slice(0, 50)}</span>
               <span style="color:var(--accent)">${p.views || 0} views</span>
             </div>
           `).join('')}
@@ -52,7 +57,7 @@ async function renderAnalytics() {
 
       <div class="card" style="margin-top:1.5rem">
         <div class="card-title">Post Metrics (last 7 days)</div>
-        ${posts.length === 0 ? '<div class="empty-state">No metrics</div>' : `
+        ${posts.length === 0 ? '<div class="empty-state">No metrics — click Sync Stats to fetch from Threads</div>' : `
         <div class="table-wrap">
           <table>
             <thead><tr><th>Post</th><th>Views</th><th>Likes</th><th>Replies</th><th>Reposts</th><th>Quotes</th><th>Clicks</th></tr></thead>
@@ -60,9 +65,9 @@ async function renderAnalytics() {
               ${posts.map(p => `
                 <tr>
                   <td>${(p.text || '').slice(0, 60)}</td>
-                  <td>${p.views || 0}</td>
+                  <td><strong>${p.views || 0}</strong></td>
                   <td>${p.likes || 0}</td>
-                  <td>${p.replies || 0}</td>
+                  <td><strong>${p.replies || 0}</strong></td>
                   <td>${p.reposts || 0}</td>
                   <td>${p.quotes || 0}</td>
                   <td>${p.clicks || 0}</td>
@@ -103,4 +108,21 @@ async function renderAnalytics() {
   } catch (e) {
     el.innerHTML = `<div class="empty-state">❌ ${e.message}</div>`;
   }
+}
+
+async function syncAnalytics() {
+  const btn = document.getElementById('btn-sync');
+  const result = document.getElementById('sync-result');
+  btn.disabled = true;
+  result.textContent = '⏳ Syncing...';
+  try {
+    const data = await api('/analytics/sync', { method: 'POST' });
+    result.textContent = `✅ Synced ${data.synced} posts${data.errors ? `, ${data.errors} errors` : ''}`;
+    toast('Analytics synced', 'success');
+    renderAnalytics();
+  } catch (e) {
+    result.textContent = `❌ ${e.message}`;
+    toast(e.message, 'error');
+  }
+  btn.disabled = false;
 }

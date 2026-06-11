@@ -43,13 +43,18 @@ class ContentGenerator:
         self._init_model()
 
     def _init_model(self):
+        if not settings.gemini_api_key:
+            raise ValueError(
+                "Gemini API key not configured. "
+                "Set GEMINI_API_KEY in your .env file. "
+                "Get a key at: https://aistudio.google.com/apikey"
+            )
         genai.configure(api_key=settings.gemini_api_key)
         self.model = genai.GenerativeModel(
-            "gemini-2.0-flash-exp",
+            "gemini-1.5-flash",
             generation_config=genai.types.GenerationConfig(
                 temperature=0.9,
                 top_p=0.95,
-                response_mime_type="application/json",
             ),
         )
 

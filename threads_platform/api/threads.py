@@ -1,5 +1,5 @@
 import logging
-from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks, Request
+from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
 from typing import Optional, List
@@ -25,11 +25,13 @@ class PostCreate(BaseModel):
 
 class PostResponse(BaseModel):
     id: int
-    text: Optional[str]
+    title: Optional[str] = None
+    text: Optional[str] = None
+    image_prompt: Optional[str] = None
     status: PostStatus
-    threads_post_id: Optional[str]
-    scheduled_at: Optional[str]
-    published_at: Optional[str]
+    threads_post_id: Optional[str] = None
+    published_at: Optional[str] = None
+    created_at: Optional[str] = None
 
     class Config:
         from_attributes = True
@@ -37,6 +39,11 @@ class PostResponse(BaseModel):
 
 def get_token_manager(db: Session = Depends(get_db)):
     return TokenManager(db)
+
+
+class PostUpdate(BaseModel):
+    text: Optional[str] = None
+    image_prompt: Optional[str] = None
 
 
 class GenerateRequest(BaseModel):
@@ -78,7 +85,6 @@ async def publish_post(post_data: PostCreate, background_tasks: BackgroundTasks,
     client = ThreadsClient(token)
 
     try:
-        # Step 1: Create container
         if post_data.post_type == PostType.TEXT:
             container_id = await client.create_text_container(post_data.text)
         elif post_data.post_type == PostType.IMAGE:
@@ -88,13 +94,11 @@ async def publish_post(post_data: PostCreate, background_tasks: BackgroundTasks,
         else:
             raise HTTPException(status_code=400, detail=f"Unsupported post_type: {post_data.post_type}")
 
-        # Step 2: Publish with retry (3 attempts, exponential backoff)
         threads_post_id = await retry_with_backoff(
             client.publish_container, container_id,
             max_retries=3, base_delay=2.0,
         )
 
-        # Save to DB
         post = Post(
             text=post_data.text,
             image_url=post_data.image_url,
@@ -132,7 +136,22 @@ async def schedule_post(post_data: PostCreate, background_tasks: BackgroundTasks
 @router.get("/pending", response_model=List[PostResponse])
 async def get_pending_posts(db: Session = Depends(get_db)):
     posts = db.query(Post).filter(Post.status == PostStatus.PENDING).all()
-    return posts
+    return [_post_to_response(p) for p in posts]
+
+
+@router.patch("/{post_id}", response_model=PostResponse)
+async def update_post(post_id: int, data: PostUpdate, db: Session = Depends(get_db)):
+    """Update post text and/or image_prompt."""
+    post = db.query(Post).filter(Post.id == post_id).first()
+    if not post:
+        raise HTTPException(status_code=404, detail="Post not found")
+    if data.text is not None:
+        post.text = data.text[:settings.text_post_limit]
+    if data.image_prompt is not None:
+        post.image_prompt = data.image_prompt
+    db.commit()
+    db.refresh(post)
+    return _post_to_response(post)
 
 
 @router.patch("/{post_id}/approve", response_model=dict)
@@ -140,7 +159,6 @@ async def approve_post(post_id: int, background_tasks: BackgroundTasks, db: Sess
     post = db.query(Post).filter(Post.id == post_id).first()
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
-
     post.status = PostStatus.APPROVED
     db.commit()
     return {"id": post.id, "status": "approved"}
@@ -151,7 +169,6 @@ async def reject_post(post_id: int, db: Session = Depends(get_db)):
     post = db.query(Post).filter(Post.id == post_id).first()
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
-
     post.status = PostStatus.REJECTED
     db.commit()
     return {"id": post.id, "status": "rejected"}
@@ -159,15 +176,12 @@ async def reject_post(post_id: int, db: Session = Depends(get_db)):
 
 @router.post("/{post_id}/publish", response_model=dict)
 async def publish_post_from_db(post_id: int, db: Session = Depends(get_db)):
-    """
-    Publish an existing approved post from the database immediately.
-    Matches the plan: POST /posts/{id}/publish
-    """
+    """Publish an existing approved/failed post to Threads."""
     post = db.query(Post).filter(Post.id == post_id).first()
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
 
-    if post.status != PostStatus.APPROVED and post.status != PostStatus.PENDING:
+    if post.status not in (PostStatus.APPROVED, PostStatus.PENDING, PostStatus.FAILED):
         raise HTTPException(status_code=400, detail=f"Post status is {post.status.value}, expected 'approved' or 'pending'")
 
     token_mgr = get_token_manager(db)
@@ -177,7 +191,6 @@ async def publish_post_from_db(post_id: int, db: Session = Depends(get_db)):
 
     client = ThreadsClient(token)
     try:
-        # Step 1: Create container
         if post.post_type == PostType.TEXT:
             container_id = await client.create_text_container(post.text)
         elif post.post_type == PostType.IMAGE:
@@ -187,7 +200,6 @@ async def publish_post_from_db(post_id: int, db: Session = Depends(get_db)):
         else:
             raise HTTPException(status_code=400, detail=f"Unsupported post_type: {post.post_type}")
 
-        # Step 2: Publish with retry (3 attempts, exponential backoff)
         threads_post_id = await retry_with_backoff(
             client.publish_container, container_id,
             max_retries=3, base_delay=2.0,
@@ -198,12 +210,7 @@ async def publish_post_from_db(post_id: int, db: Session = Depends(get_db)):
         post.published_at = __import__("datetime").datetime.utcnow()
         db.commit()
 
-        return {
-            "id": post.id,
-            "container_id": container_id,
-            "threads_post_id": threads_post_id,
-            "status": "published",
-        }
+        return {"id": post.id, "container_id": container_id, "threads_post_id": threads_post_id, "status": "published"}
 
     except Exception as e:
         post.status = PostStatus.FAILED
@@ -219,7 +226,7 @@ async def get_post(post_id: int, db: Session = Depends(get_db)):
     post = db.query(Post).filter(Post.id == post_id).first()
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
-    return post
+    return _post_to_response(post)
 
 
 @router.get("/", response_model=List[PostResponse])
@@ -227,4 +234,23 @@ async def list_posts(status: Optional[PostStatus] = None, db: Session = Depends(
     query = db.query(Post)
     if status:
         query = query.filter(Post.status == status)
-    return query.order_by(Post.created_at.desc()).limit(50).all()
+    posts = query.order_by(Post.created_at.desc()).limit(50).all()
+    return [_post_to_response(p) for p in posts]
+
+
+def _post_to_response(post) -> PostResponse:
+    """Convert SQLAlchemy Post to Pydantic PostResponse, handling datetime."""
+    return PostResponse(
+        id=post.id,
+        title=post.title,
+        text=post.text,
+        image_prompt=post.image_prompt,
+        status=post.status,
+        threads_post_id=post.threads_post_id,
+        published_at=_dt_str(post.published_at),
+        created_at=_dt_str(post.created_at),
+    )
+
+
+def _dt_str(dt) -> Optional[str]:
+    return dt.isoformat() if dt else None

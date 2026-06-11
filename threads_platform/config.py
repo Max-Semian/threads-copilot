@@ -8,6 +8,7 @@ class Settings:
     threads_app_id: str = config("THREADS_APP_ID", default="1309503364678769")
     threads_app_secret: str = config("THREADS_APP_SECRET", default="")
     threads_access_token: str = config("THREADS_ACCESS_TOKEN", default="")
+    threads_user_id: str = config("THREADS_USER_ID", default="")
     redirect_uri: str = config("REDIRECT_URI", default="https://localhost/callback")
 
     # Telegram

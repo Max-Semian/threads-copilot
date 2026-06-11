@@ -2,9 +2,10 @@ async function renderPosts() {
   const el = document.getElementById('section-posts');
   loading('section-posts');
   try {
-    const [pending, published] = await Promise.all([
+    const [pending, approved, published] = await Promise.all([
       api('/posts/pending'),
-      api('/posts?status=published'),
+      api('/posts/?status=approved'),
+      api('/posts/?status=published'),
     ]);
 
     el.innerHTML = `
@@ -33,10 +34,33 @@ async function renderPosts() {
             ${pending.map(p => `
               <tr>
                 <td>${p.id}</td>
-                <td>${(p.text || '').slice(0, 80)}</td>
+                <td><span class="clickable-text" onclick="openPostModal(${p.id})">${(p.text || '').slice(0, 100)}</span></td>
                 <td><span class="badge badge-yellow">pending</span></td>
                 <td>
                   <button class="btn-success btn-sm" onclick="approvePost(${p.id})">✓ Approve</button>
+                  <button class="btn-danger btn-sm" onclick="rejectPost(${p.id})">✗ Reject</button>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>`}
+
+      <div class="flex-between">
+        <h3 style="margin-bottom:1rem">Approved (${approved.length})</h3>
+      </div>
+      ${approved.length === 0 ? '<div class="empty-state">No approved posts</div>' : `
+      <div class="table-wrap" style="margin-bottom:2rem">
+        <table>
+          <thead><tr><th>ID</th><th>Text</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody>
+            ${approved.map(p => `
+              <tr>
+                <td>${p.id}</td>
+                <td><span class="clickable-text" onclick="openPostModal(${p.id})">${(p.text || '').slice(0, 100)}</span></td>
+                <td><span class="badge badge-blue">approved</span></td>
+                <td>
+                  <button class="btn-primary btn-sm" onclick="publishPost(${p.id})">🚀 Publish</button>
                   <button class="btn-danger btn-sm" onclick="rejectPost(${p.id})">✗ Reject</button>
                 </td>
               </tr>
@@ -56,7 +80,7 @@ async function renderPosts() {
             ${published.slice(0, 50).map(p => `
               <tr>
                 <td>${p.id}</td>
-                <td>${(p.text || '').slice(0, 80)}</td>
+                <td><span class="clickable-text" onclick="openPostModal(${p.id})">${(p.text || '').slice(0, 100)}</span></td>
                 <td>${p.threads_post_id || '—'}</td>
                 <td>${p.published_at ? new Date(p.published_at).toLocaleDateString() : '—'}</td>
                 <td><span class="badge badge-green">published</span></td>
@@ -71,6 +95,78 @@ async function renderPosts() {
   } catch (e) {
     el.innerHTML = `<div class="empty-state">❌ ${e.message}</div>`;
   }
+}
+
+let _currentEditPostId = null;
+
+async function openPostModal(id) {
+  const overlay = document.getElementById('post-modal');
+  const title = document.getElementById('modal-title');
+  const body = document.getElementById('modal-body');
+  _currentEditPostId = id;
+  overlay.classList.remove('hidden');
+  title.textContent = '⏳ Loading...';
+  body.textContent = '';
+  try {
+    const post = await api(`/posts/${id}`);
+    title.textContent = post.title || `Post #${post.id}`;
+
+    let textVal = escapeHtml(post.text || '');
+    let imgVal = escapeHtml(post.image_prompt || '');
+
+    let html = `
+      <div class="field-label">Text</div>
+      <textarea id="edit-text" maxlength="500" rows="5" style="width:100%;margin-bottom:0.75rem;font-size:0.95rem">${textVal}</textarea>
+      <div class="field-label">Image Prompt</div>
+      <textarea id="edit-image-prompt" rows="3" style="width:100%;margin-bottom:0.75rem;font-size:0.95rem">${imgVal}</textarea>
+    `;
+    if (post.threads_post_id) {
+      html += `
+        <div class="field-label">Threads Post ID</div>
+        <div class="field-value" style="margin-bottom:0.75rem">${post.threads_post_id}</div>
+      `;
+    }
+    html += `
+      <div class="field-label">Status</div>
+      <div class="field-value" style="margin-bottom:0.75rem"><span class="badge ${post.status === 'published' ? 'badge-green' : post.status === 'pending' ? 'badge-yellow' : post.status === 'approved' ? 'badge-blue' : 'badge-gray'}">${post.status || '—'}</span></div>
+      <div class="field-label">Created</div>
+      <div class="field-value" style="margin-bottom:1rem">${post.published_at ? new Date(post.published_at).toLocaleString() : post.created_at ? new Date(post.created_at).toLocaleString() : '—'}</div>
+      <button class="btn-primary" onclick="savePost()">💾 Save</button>
+    `;
+    body.innerHTML = html;
+  } catch (e) {
+    title.textContent = 'Error';
+    body.innerHTML = `<span style="color:var(--danger)">❌ ${e.message}</span>`;
+  }
+}
+
+function closeModal() {
+  _currentEditPostId = null;
+  document.getElementById('post-modal').classList.add('hidden');
+}
+
+async function savePost() {
+  const id = _currentEditPostId;
+  if (!id) return;
+  const text = document.getElementById('edit-text').value;
+  const imagePrompt = document.getElementById('edit-image-prompt').value;
+  try {
+    await api(`/posts/${id}`, {
+      method: 'PATCH',
+      body: { text, image_prompt: imagePrompt },
+    });
+    toast('Post saved', 'success');
+    closeModal();
+    renderPosts();
+  } catch (e) {
+    toast(`Save failed: ${e.message}`, 'error');
+  }
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
 }
 
 async function generatePosts() {
@@ -105,4 +201,17 @@ async function rejectPost(id) {
     toast('Post rejected', 'info');
     renderPosts();
   } catch (e) { toast(e.message, 'error'); }
+}
+
+async function publishPost(id) {
+  const btn = window.event?.target;
+  if (btn) btn.disabled = true;
+  try {
+    const data = await api(`/posts/${id}/publish`, { method: 'POST' });
+    toast(`✅ Published! Threads ID: ${data.threads_post_id}`, 'success');
+    renderPosts();
+  } catch (e) {
+    toast(`❌ Publish failed: ${e.message}`, 'error');
+    if (btn) btn.disabled = false;
+  }
 }

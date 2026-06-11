@@ -5,7 +5,7 @@ async function renderDashboard() {
     const [summary, pending, posts] = await Promise.all([
       api('/analytics/summary'),
       api('/posts/pending'),
-      api('/posts?status=published'),
+      api('/posts/?status=published'),
     ]);
 
     el.innerHTML = `

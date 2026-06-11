@@ -36,19 +36,10 @@ services:
     restart: unless-stopped
     expose:
       - "8000"
+    env_file: ./threads_platform/.env
     environment:
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/threads_platform
       REDIS_URL: redis://redis:6379/0
-      THREADS_APP_ID: ${THREADS_APP_ID:-}
-      THREADS_APP_SECRET: ${THREADS_APP_SECRET:-}
-      THREADS_ACCESS_TOKEN: ${THREADS_ACCESS_TOKEN:-}
-      REDIRECT_URI: ${REDIRECT_URI:-}
-      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
-      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      META_ACCESS_TOKEN: ${META_ACCESS_TOKEN:-}
-      META_AD_ACCOUNT_ID: ${META_AD_ACCOUNT_ID:-}
-      API_BEARER_TOKEN: ${API_BEARER_TOKEN:-}
     depends_on:
       postgres:
         condition: service_healthy
@@ -60,20 +51,11 @@ services:
       context: ./threads_platform
       dockerfile: Dockerfile
     restart: unless-stopped
+    env_file: ./threads_platform/.env
     environment:
       SERVICE_TYPE: worker
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/threads_platform
       REDIS_URL: redis://redis:6379/0
-      THREADS_APP_ID: ${THREADS_APP_ID:-}
-      THREADS_APP_SECRET: ${THREADS_APP_SECRET:-}
-      THREADS_ACCESS_TOKEN: ${THREADS_ACCESS_TOKEN:-}
-      REDIRECT_URI: ${REDIRECT_URI:-}
-      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
-      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      META_ACCESS_TOKEN: ${META_ACCESS_TOKEN:-}
-      META_AD_ACCOUNT_ID: ${META_AD_ACCOUNT_ID:-}
-      API_BEARER_TOKEN: ${API_BEARER_TOKEN:-}
     depends_on:
       postgres:
         condition: service_healthy

@@ -16,9 +16,12 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Copy application code
 COPY . .
 
+# Entrypoint
+COPY entrypoint.sh /app/entrypoint.sh
+RUN chmod +x /app/entrypoint.sh
+
 # Expose port
 EXPOSE 8000
 
-# Default: start API server
-# Override with SERVICE_TYPE=worker for scheduler worker
-CMD ["sh", "-c", "if [ \"$SERVICE_TYPE\" = \"worker\" ]; then python -m services.scheduler; else uvicorn main:app --host 0.0.0.0 --port ${PORT:-8000}; fi"]
+# Start (default: api, override with SERVICE_TYPE=worker)
+ENTRYPOINT ["/app/entrypoint.sh"]
