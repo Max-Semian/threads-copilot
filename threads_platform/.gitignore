@@ -1,0 +1,31 @@
+# Python virtual environment
+venv/
+
+# Environment variables (contains secrets)
+.env
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# IDE
+.vscode/
+.idea/
+
+# Generated reports
+reports/*.html
+reports/*.pdf
+
+# Database migrations (auto-generated)
+db/versions/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Test artifacts
+test_output/
+*.log

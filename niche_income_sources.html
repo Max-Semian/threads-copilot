@@ -1,0 +1,146 @@
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font-sans)}
+.wrap{padding:1rem 0 2rem}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:1.5rem}
+.filter-btn{font-size:12px;padding:5px 14px;border-radius:20px;border:0.5px solid var(--color-border-secondary);background:var(--color-background-primary);color:var(--color-text-secondary);cursor:pointer;transition:all .15s}
+.filter-btn.active{background:var(--color-background-secondary);color:var(--color-text-primary);border-color:var(--color-border-primary)}
+.section-label{font-size:11px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--color-text-tertiary);margin:1.5rem 0 .75rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.card{background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-lg);padding:1rem;cursor:pointer;transition:border-color .15s}
+.card:hover{border-color:var(--color-border-secondary)}
+.card.hidden{display:none}
+.card-top{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:8px}
+.card-icon{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.potential{font-size:11px;font-weight:500;padding:3px 8px;border-radius:12px}
+.p-high{background:#EAF3DE;color:#3B6D11}
+.p-med{background:#FAEEDA;color:#854F0B}
+.p-low{background:#F1EFE8;color:#5F5E5A}
+@media(prefers-color-scheme:dark){
+  .p-high{background:#27500A;color:#C0DD97}
+  .p-med{background:#633806;color:#FAC775}
+  .p-low{background:#444441;color:#D3D1C7}
+}
+.card-title{font-size:13px;font-weight:500;color:var(--color-text-primary);margin-bottom:4px;line-height:1.3}
+.card-desc{font-size:12px;color:var(--color-text-secondary);line-height:1.5}
+.card-meta{margin-top:10px;padding-top:10px;border-top:0.5px solid var(--color-border-tertiary);display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:11px;padding:2px 8px;border-radius:10px;background:var(--color-background-secondary);color:var(--color-text-secondary)}
+.ask-btn{margin-top:1.5rem;font-size:13px;padding:8px 16px;border-radius:var(--border-radius-md);border:0.5px solid var(--color-border-secondary);background:var(--color-background-primary);color:var(--color-text-primary);cursor:pointer;width:100%}
+.ask-btn:hover{background:var(--color-background-secondary)}
+.empty{padding:2rem;text-align:center;color:var(--color-text-tertiary);font-size:14px}
+.stack-badge{font-size:10px;font-weight:500;padding:2px 7px;border-radius:10px;background:#EEF2FF;color:#4338CA}
+@media(prefers-color-scheme:dark){.stack-badge{background:#1E1B4B;color:#A5B4FC}}
+</style>
+
+<div class="wrap">
+  <h2 class="sr-only">Нестандартные источники заработка в интернете — интерактивный каталог</h2>
+
+  <div class="filters" id="filters">
+    <button class="filter-btn active" data-cat="all">Все</button>
+    <button class="filter-btn" data-cat="infra">Инфраструктура</button>
+    <button class="filter-btn" data-cat="ip">Лицензии и IP</button>
+    <button class="filter-btn" data-cat="data">Данные и трафик</button>
+    <button class="filter-btn" data-cat="finance">Финансы и крипто</button>
+    <button class="filter-btn" data-cat="content">Контент-роялти</button>
+    <button class="filter-btn" data-cat="b2b">B2B и SaaS</button>
+    <button class="filter-btn" data-cat="igaming">iGaming</button>
+  </div>
+
+  <div id="cards-container"></div>
+
+  <button class="ask-btn" onclick="sendPrompt('Расскажи подробнее про один из этих способов — как начать, сколько вложить и чего ожидать ↗')">
+    Разобрать любой способ подробнее ↗
+  </button>
+</div>
+
+<script>
+const items = [
+  {cat:"ip",icon:"🎰",title:"Слоты для онлайн-казино",desc:"Разрабатываешь игровой движок или слот-игру — провайдер платит роялти за каждую сессию навсегда.",potential:"high",tags:["роялти навсегда","B2B лицензия","iGaming"]},
+  {cat:"infra",icon:"🖥️",title:"Аренда игровых серверов",desc:"Хостишь Minecraft, CS2, Palworld-серверы. Клиент платит ежемесячно, ты масштабируешь мощности.",potential:"med",tags:["SLA","recurring","нишевый хостинг"]},
+  {cat:"infra",icon:"⚡",title:"Аренда GPU (Vast.ai / RunPod)",desc:"Сдаёшь в аренду видеокарты для обучения моделей и рендера. Работает 24/7 без участия.",potential:"high",tags:["пассивный","AI спрос растёт","RTX 3090+"]},
+  {cat:"data",icon:"🌐",title:"Продажа bandwidth (Honeygain)",desc:"Программа монетизирует неиспользуемый интернет-трафик. Можно масштабировать через VPS/VPN.",potential:"low",tags:["совсем пассивный","масштабируется","дополнительный"]},
+  {cat:"data",icon:"🕷️",title:"Продажа датасетов",desc:"Собираешь нишевые данные (цены, отзывы, SERP) и продаёшь компаниям или на маркетплейсах вроде Data.world.",potential:"med",tags:["разовые продажи","AI-рынок","питоновский стек"]},
+  {cat:"finance",icon:"💧",title:"Liquidity provision на DEX",desc:"Добавляешь ликвидность в Uniswap/Curve и получаешь процент от каждого свопа в пуле.",potential:"high",tags:["DeFi","риск impermanent loss","пассивный"]},
+  {cat:"finance",icon:"📊",title:"Funding rate арбитраж",desc:"Держишь позицию на споте и шорт на перпе — зарабатываешь на положительном фандинг рейте без рыночного риска.",potential:"med",tags:["delta-нейтральный","крипто","ежедневные выплаты"]},
+  {cat:"ip",icon:"🔑",title:"Аренда доменов и парковка",desc:"Покупаешь дроп-домены с трафиком, паркуешь или сдаёшь в аренду под нишевые проекты.",potential:"med",tags:["expired domains","SEO-актив","перепродажа"]},
+  {cat:"content",icon:"🎵",title:"Музыка и звуки на стоках",desc:"Загружаешь треки на Artlist, Musicbed, Audiojungle — роялти за каждое использование.",potential:"low",tags:["вечный пассив","накопительный","требует массы"]},
+  {cat:"content",icon:"🖼️",title:"Шаблоны и пресеты",desc:"Figma-компоненты, Notion-шаблоны, LUT/Lightroom-пресеты. Продаёшь один файл — скачивают тысячи.",potential:"med",tags:["Envato","Gumroad","разовая работа"]},
+  {cat:"b2b",icon:"🔌",title:"White-label SaaS перепродажа",desc:"Берёшь готовый SaaS (email, SEO, CRM), ставишь свой бренд и продаёшь агентствам как свой продукт.",potential:"med",tags:["margin 40–70%","no-code","быстрый старт"]},
+  {cat:"b2b",icon:"🤖",title:"AI-агенты как сервис",desc:"Строишь автоматизированные пайплайны (парсинг → GPT → публикация) и продаёшь нишевым бизнесам.",potential:"high",tags:["повторяющийся доход","питоновский стек","низкая конкуренция"]},
+  {cat:"ip",icon:"📝",title:"Лицензирование AI промптов",desc:"Платформы вроде PromptBase, Promptstacks — продаёшь нишевые промпты для автоматизации бизнеса.",potential:"low",tags:["новый рынок","роялти","масштабируется"]},
+  {cat:"infra",icon:"📡",title:"Продажа прокси / IP-ренты",desc:"Покупаешь чистые IPv4-адреса или используешь residential IPs — сдаёшь парсерам и маркетологам.",potential:"med",tags:["IPv4 дефицит","b2b","не для всех стран"]},
+  {cat:"finance",icon:"🏦",title:"Private lending через DeFi",desc:"Кладёшь стейблы в Aave, Compound или частные пулы — получаешь 5–15% годовых без курсового риска.",potential:"med",tags:["USD доход","стейблы","смарт-контракт риск"]},
+  {cat:"data",icon:"🔍",title:"Нишевые SEO-сайты под продажу",desc:"Растишь сайт до 3–5k$/мес и продаёшь за 30–40x на Flippa/Empire Flippers.",potential:"high",tags:["iGaming/Finance ниши","мультипликатор 30–40x","Flippa"],stack:true},
+  {cat:"igaming",icon:"🎯",title:"Affiliate RevShare от казино",desc:"Привлекаешь игроков по партнёрке — получаешь 25–45% от их проигрышей навсегда. Один SEO-проект кормит годами.",potential:"high",tags:["пожизненный RevShare","iGaming","SEO-трафик"],stack:true},
+  {cat:"igaming",icon:"🔗",title:"Link Building сервис для iGaming",desc:"Продаёшь гостевые посты и аутрич казино-аффилиатам. Ставки $300–1500 за ссылку — в 5–10× выше обычных ниш.",potential:"high",tags:["premium ставки","b2b","iGaming SEO"],stack:true},
+  {cat:"igaming",icon:"🏆",title:"Bonus/Casino агрегатор",desc:"Сайт сравнения казино и бонусов. Монетизация: CPA $50–200 за депозит + прямые бренд-сделки с казино.",potential:"high",tags:["CPA модель","SEO","масштабируется"],stack:true},
+  {cat:"igaming",icon:"🃏",title:"iGaming контент-редакция",desc:"Казино-обзоры, FAQ, локализации под белым лейблом. Ретейнер $2–10k/мес с одного клиента на AI-стеке.",potential:"med",tags:["retainer","AI-контент","WordPress"],stack:true},
+  {cat:"content",icon:"📺",title:"YouTube Automation",desc:"Конвейер: ниша → сценарий → AI-озвучка → монтаж → выгрузка. 50–100k подписчиков = $2–5k/мес AdSense + партнёрки.",potential:"med",tags:["AI-стек","масштабируется","пассивный"]},
+  {cat:"b2b",icon:"🗞️",title:"Paid Newsletter",desc:"Ghost или Substack-рассылка на узкую нишу за $10–30/мес. 500 платных подписчиков = $5–15k/мес без рекламы.",potential:"med",tags:["низкий churn","повторяющийся доход","нишевая аудитория"]},
+  {cat:"b2b",icon:"⚙️",title:"WordPress Automation-ретейнер",desc:"Внедряешь пайплайн авто-публикации клиенту и обслуживаешь его. $500–2k/мес за поддержку и масштабирование.",potential:"high",tags:["retainer","питоновский стек","iGaming клиенты"],stack:true},
+  {cat:"data",icon:"🏭",title:"AI-фабрика SEO-контента",desc:"Система авто-генерации статей для сайтов клиентов. Продаёшь по $0.02–0.08/слово или фиксированный объём/мес.",potential:"med",tags:["AI-стек","iGaming","масштабируется"],stack:true},
+];
+
+const container = document.getElementById('cards-container');
+
+function grouped(data){
+  const cats = {igaming:'iGaming Специализация',infra:'Инфраструктура',ip:'Лицензии и IP',data:'Данные и трафик',finance:'Финансы и крипто',content:'Контент-роялти',b2b:'B2B и SaaS'};
+  const map = {};
+  data.forEach(d=>{if(!map[d.cat])map[d.cat]=[];map[d.cat].push(d);});
+  let html='';
+  Object.keys(cats).forEach(k=>{
+    if(!map[k])return;
+    html+=`<div class="section-label">${cats[k]}</div><div class="grid">`;
+    map[k].forEach(d=>{
+      const pl = d.potential==='high'?'p-high':d.potential==='med'?'p-med':'p-low';
+      const pt = d.potential==='high'?'высокий':d.potential==='med'?'средний':'базовый';
+      const tags = d.tags.map(t=>`<span class="tag">${t}</span>`).join('');
+      html+=`<div class="card" data-cat="${d.cat}" onclick="sendPrompt('Расскажи подробнее про: ${d.title} — как начать, реальный потенциал дохода, риски ↗')">
+        <div class="card-top">
+          <div class="card-icon">${d.icon}</div>
+          <span class="potential ${pl}">${pt}</span>
+        </div>
+        <div class="card-title">${d.title}</div>
+        <div class="card-desc">${d.desc}</div>
+        <div class="card-meta">${d.stack?'<span class="stack-badge">★ твой стек</span>':''}${tags}</div>
+      </div>`;
+    });
+    html+='</div>';
+  });
+  return html||`<div class="empty">Ничего не найдено</div>`;
+}
+
+function render(cat){
+  const data = cat==='all'?items:items.filter(d=>d.cat===cat);
+  if(cat==='all'){
+    container.innerHTML=grouped(data);
+  } else {
+    const cats={igaming:'iGaming Специализация',infra:'Инфраструктура',ip:'Лицензии и IP',data:'Данные и трафик',finance:'Финансы и крипто',content:'Контент-роялти',b2b:'B2B и SaaS'};
+    let html=`<div class="grid">`;
+    data.forEach(d=>{
+      const pl=d.potential==='high'?'p-high':d.potential==='med'?'p-med':'p-low';
+      const pt=d.potential==='high'?'высокий':d.potential==='med'?'средний':'базовый';
+      const tags=d.tags.map(t=>`<span class="tag">${t}</span>`).join('');
+      html+=`<div class="card" onclick="sendPrompt('Расскажи подробнее про: ${d.title} — как начать, реальный потенциал дохода, риски ↗')">
+        <div class="card-top"><div class="card-icon">${d.icon}</div><span class="potential ${pl}">${pt}</span></div>
+        <div class="card-title">${d.title}</div>
+        <div class="card-desc">${d.desc}</div>
+        <div class="card-meta">${d.stack?'<span class="stack-badge">★ твой стек</span>':''}${tags}</div>
+      </div>`;
+    });
+    html+='</div>';
+    container.innerHTML=html;
+  }
+}
+
+document.getElementById('filters').addEventListener('click',e=>{
+  const btn=e.target.closest('.filter-btn');
+  if(!btn)return;
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  render(btn.dataset.cat);
+});
+
+render('all');
+</script>
