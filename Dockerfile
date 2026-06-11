@@ -1,17 +1,27 @@
-FROM nginx:1.27-alpine
+FROM python:3.12-slim AS builder
 
-# Remove default nginx site
-RUN rm -rf /usr/share/nginx/html/*
+WORKDIR /app
 
-# Copy app
-COPY index.html /usr/share/nginx/html/index.html
+# Install system dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gcc \
+    libpq-dev \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
 
-# Use template — nginx entrypoint will run envsubst on it to inject $PORT
-COPY nginx.conf /etc/nginx/templates/default.conf.template
+# Install Python dependencies
+COPY threads_platform/requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
 
-# Railway injects PORT; default to 80 for local Docker
-ENV PORT=80
+# Copy application code
+COPY threads_platform/ .
 
-EXPOSE ${PORT}
+# Entrypoint
+COPY threads_platform/entrypoint.sh /app/entrypoint.sh
+RUN chmod +x /app/entrypoint.sh
 
-CMD ["nginx", "-g", "daemon off;"]
+# Expose port
+EXPOSE 8000
+
+# Start (default: api, override with SERVICE_TYPE=worker)
+ENTRYPOINT ["/app/entrypoint.sh"]
