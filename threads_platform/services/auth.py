@@ -4,6 +4,7 @@ Skips auth for public endpoints (webhooks, health, docs).
 """
 import logging
 from fastapi import Request, HTTPException, Depends
+from fastapi.responses import JSONResponse
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from config import settings
 
@@ -54,8 +55,8 @@ async def optional_auth_middleware(request: Request, call_next):
     if token and token != "change-me":
         auth_header = request.headers.get("Authorization", "")
         if not auth_header.startswith("Bearer "):
-            return HTTPException(status_code=401, detail="Missing or malformed Authorization header").response
+            return JSONResponse(status_code=401, content={"detail": "Missing or malformed Authorization header"})
         if auth_header[7:] != token:
-            return HTTPException(status_code=403, detail="Invalid Bearer token").response
+            return JSONResponse(status_code=403, content={"detail": "Invalid Bearer token"})
 
     return await call_next(request)
