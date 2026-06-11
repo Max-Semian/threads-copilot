@@ -1,8 +1,17 @@
+# Secrets — NEVER commit these
+.env
+.env.local
+.env.*
+threads_credentials.json
+*credentials*.json
+*secret*.json
+*_secret*
+secret*
+credentials*
+
 # Python virtual environment
 venv/
-
-# Environment variables (contains secrets)
-.env
+.venv/
 
 # Python cache
 __pycache__/
@@ -14,6 +23,14 @@ __pycache__/
 # IDE
 .vscode/
 .idea/
+*.swp
+*.swo
+*.swn
+*.bak
+
+# OS
+.DS_Store
+Thumbs.db
 
 # Generated reports
 reports/*.html
@@ -22,10 +39,9 @@ reports/*.pdf
 # Database migrations (auto-generated)
 db/versions/
 
-# OS files
-.DS_Store
-Thumbs.db
-
 # Test artifacts
 test_output/
 *.log
+
+# Docker
+.docker/

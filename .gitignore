@@ -1,0 +1,39 @@
+# Secrets — NEVER commit these
+*.env
+*.env.local
+.env.*
+threads_credentials.json
+*credentials*.json
+*secret*.json
+*_secret*
+secret*
+credentials*
+
+# Python
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*.swn
+*.bak
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Generated
+test_output/
+*.log
+reports/*.html
+reports/*.pdf
+
+# Docker
+.docker/
