@@ -23,7 +23,6 @@ async function api(path, options = {}) {
   const url = `${API_BASE}${path}`;
   const headers = { 'Content-Type': 'application/json', ...options.headers };
 
-  // Attach Bearer token if available and not the login endpoint
   const token = getToken();
   if (token && !path.startsWith('/auth/login')) {
     headers['Authorization'] = `Bearer ${token}`;
@@ -54,7 +53,6 @@ async function api(path, options = {}) {
   return res.json();
 }
 
-// Shorthand methods
 const API = {
   get: (path) => api(path),
   post: (path, body) => api(path, { method: 'POST', body }),

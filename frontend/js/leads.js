@@ -2,7 +2,7 @@ async function renderLeads() {
   const el = document.getElementById('section-leads');
   loading('section-leads');
   try {
-    const leads = await api('/leads');
+    const leads = await api('/leads/');
 
     el.innerHTML = `
       <div class="flex-between">
