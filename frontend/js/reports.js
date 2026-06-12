@@ -1,3 +1,12 @@
+function escapeIFrame(s) {
+  return s
+    .replace(/&/g, '&')
+    .replace(/</g, '<')
+    .replace(/>/g, '>')
+    .replace(/"/g, '"')
+    .replace(/'/g, '&#39;');
+}
+
 async function renderReports() {
   const el = document.getElementById('section-reports');
   loading('section-reports');
@@ -33,14 +42,14 @@ async function viewReport(fmt) {
   preview.innerHTML = '⏳ Loading...';
   try {
     if (fmt === 'html') {
-      const html = await api(`/reports/weekly?days=${days}&fmt=html`);
-      preview.innerHTML = html;
+      const html = await api('/reports/weekly?days=' + days + '&fmt=html');
+      preview.innerHTML = '<iframe srcdoc="' + escapeIFrame(html) + '" style="width:100%;height:500px;border:none;border-radius:0.5rem;background:#fff"></iframe>';
     } else {
-      const data = await api(`/reports/weekly?days=${days}`);
-      preview.innerHTML = `<pre style="color:var(--text2);max-height:400px;overflow:auto">${JSON.stringify(data, null, 2)}</pre>`;
+      const data = await api('/reports/weekly?days=' + days);
+      preview.innerHTML = '<pre style="color:var(--text2);max-height:400px;overflow:auto">' + JSON.stringify(data, null, 2) + '</pre>';
     }
   } catch (e) {
-    preview.innerHTML = `<span style="color:var(--danger)">❌ ${e.message}</span>`;
+    preview.innerHTML = '<span style="color:var(--danger)">❌ ' + e.message + '</span>';
     toast(e.message, 'error');
   }
 }
@@ -48,6 +57,6 @@ async function viewReport(fmt) {
 async function sendReport() {
   try {
     const data = await api('/reports/generate-and-send', { method: 'POST' });
-    toast(`Report ${data.status} (${data.period})`, 'success');
+    toast('Report ' + data.status + ' (' + data.period + ')', 'success');
   } catch (e) { toast(e.message, 'error'); }
 }
