@@ -114,7 +114,14 @@ async function openPostModal(id) {
     let textVal = escapeHtml(post.text || '');
     let imgVal = escapeHtml(post.image_prompt || '');
 
-    let html = `
+    let html = ``;
+    if (post.image_url) {
+      html += `
+        <div class="field-label">Image</div>
+        <img src="${post.image_url}" alt="Post image" style="max-width:100%;max-height:400px;border-radius:0.5rem;margin-bottom:0.75rem;border:1px solid var(--border)" />
+      `;
+    }
+    html += `
       <div class="field-label">Text</div>
       <textarea id="edit-text" maxlength="500" rows="5" style="width:100%;margin-bottom:0.75rem;font-size:0.95rem">${textVal}</textarea>
       <div class="field-label">Image Prompt</div>
