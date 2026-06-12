@@ -320,60 +320,55 @@ class ProspectHunter:
         )
         return prospect
 
-    def run_keyword_search(self, kw: KeywordSearch, access_token: str) -> int:
+    async def run_keyword_search(self, kw: KeywordSearch, access_token: str) -> int:
         """
         Run search for a single keyword. Returns number of new prospects saved.
         """
         client = ThreadsClient(access_token)
-        import asyncio
+        try:
+            results = await client.search_posts(kw.keyword, limit=50)
+            logger.info(
+                f"Keyword '{kw.keyword}' ({kw.category.value}) -> {len(results)} results"
+            )
 
-        async def _search():
-            try:
-                results = await client.search_posts(kw.keyword, limit=50)
-                logger.info(
-                    f"Keyword '{kw.keyword}' ({kw.category.value}) -> {len(results)} results"
+            saved_count = 0
+            for post_data in results:
+                language = kw.language.value if kw.language else "en"
+                prospect = self.save_prospect(
+                    post_data=post_data,
+                    keyword=kw.keyword,
+                    keyword_category=kw.category.value if kw.category else None,
+                    language=language,
                 )
+                if prospect:
+                    saved_count += 1
+                    if prospect.intent_level == IntentLevel.HOT:
+                        self._notify_hot_prospect(prospect)
 
-                saved_count = 0
-                for post_data in results:
-                    language = kw.language.value if kw.language else "en"
-                    prospect = self.save_prospect(
-                        post_data=post_data,
-                        keyword=kw.keyword,
-                        keyword_category=kw.category.value if kw.category else None,
-                        language=language,
-                    )
-                    if prospect:
-                        saved_count += 1
-                        if prospect.intent_level == IntentLevel.HOT:
-                            self._notify_hot_prospect(prospect)
+            # Update keyword stats
+            kw.last_run_at = datetime.utcnow()
+            kw.results_count = len(results)
 
-                # Update keyword stats
-                kw.last_run_at = datetime.utcnow()
-                kw.results_count = len(results)
+            # Schedule next run based on priority
+            interval_hours = {
+                "high": 2,
+                "medium": 6,
+                "low": 24,
+            }
+            kw.next_run_at = datetime.utcnow() + timedelta(
+                hours=interval_hours.get(kw.priority.value if kw.priority else "medium", 6)
+            )
+            self.db.commit()
 
-                # Schedule next run based on priority
-                interval_hours = {
-                    "high": 2,
-                    "medium": 6,
-                    "low": 24,
-                }
-                kw.next_run_at = datetime.utcnow() + timedelta(
-                    hours=interval_hours.get(kw.priority.value if kw.priority else "medium", 6)
-                )
-                self.db.commit()
+            return saved_count
 
-                return saved_count
+        except Exception as e:
+            logger.error(f"Search failed for '{kw.keyword}': {e}")
+            return 0
+        finally:
+            await client.close()
 
-            except Exception as e:
-                logger.error(f"Search failed for '{kw.keyword}': {e}")
-                return 0
-            finally:
-                await client.close()
-
-        return asyncio.run(_search())
-
-    def run_pipeline(self) -> Dict[str, int]:
+    async def run_pipeline(self) -> Dict[str, int]:
         """
         Run a full pipeline cycle: search all enabled keywords that are due.
         Returns summary dict {keyword: saved_count}.
@@ -409,7 +404,7 @@ class ProspectHunter:
         summary = {}
         total_saved = 0
         for kw in due_keywords[:3]:  # Process max 3 per cycle
-            saved = self.run_keyword_search(kw, token)
+            saved = await self.run_keyword_search(kw, token)
             summary[kw.keyword] = saved
             total_saved += saved
 
