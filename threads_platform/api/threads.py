@@ -155,6 +155,27 @@ async def update_post(post_id: int, data: PostUpdate, db: Session = Depends(get_
     return _post_to_response(post)
 
 
+@router.post("/{post_id}/generate-image", response_model=dict)
+async def generate_post_image(post_id: int, db: Session = Depends(get_db)):
+    """Generate an image for an existing post using Imagen."""
+    post = db.query(Post).filter(Post.id == post_id).first()
+    if not post:
+        raise HTTPException(status_code=404, detail="Post not found")
+    if not post.image_prompt:
+        raise HTTPException(status_code=400, detail="Post has no image_prompt")
+
+    from services.image_gen import ImageGenerator
+    gen = ImageGenerator()
+    url = gen.generate(post.image_prompt, post.id)
+    if not url:
+        raise HTTPException(status_code=500, detail="Image generation failed")
+
+    post.image_url = url
+    post.post_type = PostType.IMAGE
+    db.commit()
+    return {"id": post.id, "image_url": url, "status": "image_generated"}
+
+
 @router.patch("/{post_id}/approve", response_model=dict)
 async def approve_post(post_id: int, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
     post = db.query(Post).filter(Post.id == post_id).first()

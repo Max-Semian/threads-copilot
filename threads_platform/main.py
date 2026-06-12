@@ -142,7 +142,7 @@ async def spa_middleware(request: Request, call_next):
         return await call_next(request)
 
     # Already handled by StaticFiles mounts
-    if path.startswith(("/css/", "/js/")):
+    if path.startswith(("/css/", "/js/", "/images/")):
         return await call_next(request)
 
     # Serve file if it exists, otherwise index.html (SPA)

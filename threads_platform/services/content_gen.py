@@ -154,6 +154,16 @@ Text up to 500 characters. Language: English (US)."""
             post.status = PostStatus.PENDING
             self.db.commit()
             self.db.refresh(post)
+
+            # Generate image for regenerated post
+            if post.image_prompt and not post.image_url:
+                gen = ImageGenerator()
+                url = gen.generate(post.image_prompt, post.id)
+                if url:
+                    post.image_url = url
+                    self.db.commit()
+                    self.db.refresh(post)
+
             return post
 
         except Exception as e:

@@ -138,7 +138,10 @@ async function openPostModal(id) {
       <div class="field-value" style="margin-bottom:0.75rem"><span class="badge ${post.status === 'published' ? 'badge-green' : post.status === 'pending' ? 'badge-yellow' : post.status === 'approved' ? 'badge-blue' : 'badge-gray'}">${post.status || '—'}</span></div>
       <div class="field-label">Created</div>
       <div class="field-value" style="margin-bottom:1rem">${post.published_at ? new Date(post.published_at).toLocaleString() : post.created_at ? new Date(post.created_at).toLocaleString() : '—'}</div>
-      <button class="btn-primary" onclick="savePost()">💾 Save</button>
+      <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
+        <button class="btn-primary" onclick="savePost()">💾 Save</button>
+        ${!post.image_url ? `<button class="btn-success" onclick="generateImageForPost(${post.id})">🖼 Generate Image</button>` : ''}
+      </div>
     `;
     body.innerHTML = html;
   } catch (e) {
@@ -208,6 +211,19 @@ async function rejectPost(id) {
     toast('Post rejected', 'info');
     renderPosts();
   } catch (e) { toast(e.message, 'error'); }
+}
+
+async function generateImageForPost(id) {
+  const btn = window.event?.target;
+  if (btn) btn.disabled = true;
+  try {
+    const data = await api(`/posts/${id}/generate-image`, { method: 'POST' });
+    toast(`✅ Image generated: ${data.image_url}`, 'success');
+    openPostModal(id);
+  } catch (e) {
+    toast(`❌ Image generation failed: ${e.message}`, 'error');
+    if (btn) btn.disabled = false;
+  }
 }
 
 async function publishPost(id) {
