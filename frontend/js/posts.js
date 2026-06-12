@@ -144,7 +144,7 @@ async function openPostModal(id) {
       <div class="field-value" style="margin-bottom:1rem">${post.published_at ? new Date(post.published_at).toLocaleString() : post.created_at ? new Date(post.created_at).toLocaleString() : '—'}</div>
       <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
         <button class="btn-primary" onclick="savePost()">💾 Save</button>
-        ${!post.image_url ? `<button class="btn-success" onclick="generateImageForPost(${post.id})">🖼 Generate Image</button>` : ''}
+        ${post.image_prompt ? `<button class="btn-success" onclick="generateImageForPost(${post.id})">🖼 Generate Image</button>` : ''}
       </div>
     `;
     body.innerHTML = html;
