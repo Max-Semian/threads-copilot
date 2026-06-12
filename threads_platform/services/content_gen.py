@@ -12,6 +12,7 @@ import google.generativeai as genai
 from config import settings
 from models.post import Post, PostStatus
 from db.database import SessionLocal
+from services.image_gen import ImageGenerator
 
 logger = logging.getLogger(__name__)
 
@@ -103,9 +104,24 @@ class ContentGenerator:
         return saved
 
     def generate_and_save(self, count: int = 10) -> List[Post]:
-        """Full pipeline: generate + save to DB. Returns saved Post objects."""
+        """Full pipeline: generate + save to DB + generate images. Returns saved Post objects."""
         posts_data = self.generate_batch(count)
-        return self.save_batch_to_db(posts_data)
+        saved = self.save_batch_to_db(posts_data)
+        self._generate_images_for_posts(saved)
+        return saved
+
+    def _generate_images_for_posts(self, posts: List[Post]):
+        """Generate images for each post using Imagen, update image_url in DB."""
+        gen = ImageGenerator()
+        for post in posts:
+            if not post.image_prompt:
+                continue
+            url = gen.generate(post.image_prompt, post.id)
+            if url:
+                post.image_url = url
+        self.db.commit()
+        for p in posts:
+            self.db.refresh(p)
 
     def regenerate_one(self, post_id: int, context: Optional[str] = None) -> Optional[Post]:
         """Regenerate a single post by ID."""

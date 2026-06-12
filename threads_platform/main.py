@@ -154,7 +154,7 @@ async def spa_middleware(request: Request, call_next):
 
 app.middleware("http")(spa_middleware)
 
-# Static assets (css/js) — mounted before routers so they take priority on /css/* /js/*
+# Static assets (css/js/images) — mounted before routers so they take priority
 if HAS_FRONTEND:
     css_path = os.path.join(FRONTEND_DIR, "css")
     if os.path.isdir(css_path):
@@ -162,6 +162,9 @@ if HAS_FRONTEND:
     js_path = os.path.join(FRONTEND_DIR, "js")
     if os.path.isdir(js_path):
         app.mount("/js", StaticFiles(directory=js_path), name="js")
+    images_path = os.path.join(FRONTEND_DIR, "images")
+    os.makedirs(images_path, exist_ok=True)
+    app.mount("/images", StaticFiles(directory=images_path), name="images")
     logger.info(f"Frontend SPA serving from {FRONTEND_DIR}")
 else:
     logger.warning(f"Frontend directory not found at {FRONTEND_DIR} — serving API only")

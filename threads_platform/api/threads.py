@@ -28,6 +28,7 @@ class PostResponse(BaseModel):
     title: Optional[str] = None
     text: Optional[str] = None
     image_prompt: Optional[str] = None
+    image_url: Optional[str] = None
     status: PostStatus
     threads_post_id: Optional[str] = None
     published_at: Optional[str] = None
@@ -245,6 +246,7 @@ def _post_to_response(post) -> PostResponse:
         title=post.title,
         text=post.text,
         image_prompt=post.image_prompt,
+        image_url=post.image_url,
         status=post.status,
         threads_post_id=post.threads_post_id,
         published_at=_dt_str(post.published_at),

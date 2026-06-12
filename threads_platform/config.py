@@ -15,8 +15,11 @@ class Settings:
     telegram_bot_token: str = config("TELEGRAM_BOT_TOKEN", default="")
     telegram_chat_id: str = config("TELEGRAM_CHAT_ID", default="")
 
-    # LLM (Gemini)
+    # LLM (Gemini / Imagen)
     gemini_api_key: str = config("GEMINI_API_KEY", default="")
+    imagen_project_id: str = config("GOOGLE_CLOUD_PROJECT", default="")
+    imagen_location: str = config("IMAGEN_LOCATION", default="us-central1")
+    imagen_model: str = config("IMAGEN_MODEL", default="imagen-3.0-generate-001")
 
     # Database
     database_url: str = config("DATABASE_URL", default="postgresql://postgres:postgres@localhost:5432/threads_platform")
