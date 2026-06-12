@@ -409,7 +409,7 @@ class ProspectHunter:
         summary = {}
         total_saved = 0
         for kw in due_keywords[:3]:  # Process max 3 per cycle
-            saved = self.run_keyword_search(kw, token.access_token)
+            saved = self.run_keyword_search(kw, token)
             summary[kw.keyword] = saved
             total_saved += saved
 

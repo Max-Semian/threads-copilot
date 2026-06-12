@@ -790,6 +790,9 @@ class ReviewBot:
 
 
 def main():
+    """Initialize DB tables and start the bot."""
+    from db.database import init_db
+    init_db()
     bot = ReviewBot()
     bot.run()
 

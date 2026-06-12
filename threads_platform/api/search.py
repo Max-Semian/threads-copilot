@@ -64,7 +64,7 @@ async def run_search_cycle(body: dict = {}, db: Session = Depends(get_db)):
         kw = db.query(KeywordSearch).filter(KeywordSearch.id == keyword_id).first()
         if not kw:
             raise HTTPException(status_code=404, detail="Keyword not found")
-        saved = hunter.run_keyword_search(kw, token.access_token)
+        saved = hunter.run_keyword_search(kw, token)
         return {"status": "ok", "keyword": kw.keyword, "saved": saved}
     else:
         summary = hunter.run_pipeline()
