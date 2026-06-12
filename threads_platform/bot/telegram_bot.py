@@ -298,9 +298,18 @@ class ReviewBot:
             reply_markup = InlineKeyboardMarkup(keyboard)
 
             if update.callback_query:
-                await update.callback_query.edit_message_text(
-                    text, reply_markup=reply_markup, parse_mode="Markdown"
-                )
+                try:
+                    await update.callback_query.edit_message_text(
+                        text, reply_markup=reply_markup, parse_mode="Markdown"
+                    )
+                except Exception:
+                    # Message may be a photo (no text to edit) — send new instead
+                    await context.bot.send_message(
+                        chat_id=chat_id,
+                        text=text,
+                        reply_markup=reply_markup,
+                        parse_mode="Markdown",
+                    )
             else:
                 await update.message.reply_text(text, reply_markup=reply_markup, parse_mode="Markdown")
 
@@ -403,9 +412,18 @@ class ReviewBot:
             reply_markup = InlineKeyboardMarkup(keyboard)
 
             if update.callback_query:
-                await update.callback_query.edit_message_text(
-                    text, reply_markup=reply_markup, parse_mode="Markdown"
-                )
+                try:
+                    await update.callback_query.edit_message_text(
+                        text, reply_markup=reply_markup, parse_mode="Markdown"
+                    )
+                except Exception:
+                    # Message may be a photo (no text to edit) — send new instead
+                    await context.bot.send_message(
+                        chat_id=chat_id,
+                        text=text,
+                        reply_markup=reply_markup,
+                        parse_mode="Markdown",
+                    )
             else:
                 await update.message.reply_text(text, reply_markup=reply_markup, parse_mode="Markdown")
 
@@ -446,7 +464,7 @@ class ReviewBot:
         post: Post,
         from_list: bool = False,
     ):
-        """Show full post details with edit/action buttons."""
+        """Show full post details with edit/action buttons. Sends image as photo if available."""
         status_icons = {
             PostStatus.PENDING: "⏳ PENDING",
             PostStatus.APPROVED: "✅ APPROVED",
@@ -468,8 +486,6 @@ class ReviewBot:
         text += f"\n*Text:*\n{post.text or '—'}\n"
         if post.image_prompt:
             text += f"\n🎨 *Image prompt:* {post.image_prompt}"
-        if post.image_url:
-            text += f"\n🖼 *Image URL:* {post.image_url}"
 
         keyboard = []
 
@@ -495,10 +511,35 @@ class ReviewBot:
             keyboard.append([InlineKeyboardButton("📋 All posts", callback_data=f"{CB_BACKTOLIST}1")])
 
         reply_markup = InlineKeyboardMarkup(keyboard)
+        chat_id = update.effective_chat.id
+
+        if post.image_url:
+            # Make sure URL is absolute (for old posts with relative paths)
+            photo_url = post.image_url
+            if photo_url.startswith("/"):
+                photo_url = f"{settings.api_base_url}{photo_url}"
+            # Try sending as photo; fall back to text if it fails
+            try:
+                if update.callback_query:
+                    await update.callback_query.delete_message()
+                await context.bot.send_photo(
+                    chat_id=chat_id,
+                    photo=photo_url,
+                    caption=text,
+                    reply_markup=reply_markup,
+                    parse_mode="Markdown",
+                )
+                return
+            except Exception as e:
+                logger.warning(f"Failed to send photo for post {post.id}: {e}. Falling back to text.")
+                # Fall through to text mode — send new message (don't try editMessage on deleted msg)
 
         if update.callback_query:
-            await update.callback_query.edit_message_text(
-                text, reply_markup=reply_markup, parse_mode="Markdown"
+            await context.bot.send_message(
+                chat_id=chat_id,
+                text=text,
+                reply_markup=reply_markup,
+                parse_mode="Markdown",
             )
         else:
             await update.message.reply_text(text, reply_markup=reply_markup, parse_mode="Markdown")

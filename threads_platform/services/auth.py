@@ -18,6 +18,7 @@ PUBLIC_PATHS = [
     "/docs",
     "/redoc",
     "/openapi.json",
+    "/posts/upload-image",
 ]
 
 security = HTTPBearer(auto_error=False)
@@ -45,6 +46,10 @@ async def optional_auth_middleware(request: Request, call_next):
     for public_path in PUBLIC_PATHS:
         if path.startswith(public_path):
             return await call_next(request)
+
+    # Skip auth for image upload (from bot worker)
+    if "/upload-image" in path:
+        return await call_next(request)
 
     # Also skip GET requests to webhook verification (hub.challenge)
     if path.startswith("/webhooks") and request.method == "GET":
