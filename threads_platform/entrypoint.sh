@@ -1,7 +1,10 @@
 #!/bin/sh
 set -e
 
-if [ "$SERVICE_TYPE" = "worker" ]; then
+if [ "$SERVICE_TYPE" = "scheduler" ]; then
+    echo "Starting scheduler worker..."
+    exec python -m services.scheduler
+elif [ "$SERVICE_TYPE" = "worker" ]; then
     if [ -z "$TELEGRAM_BOT_TOKEN" ]; then
         echo "WARNING: TELEGRAM_BOT_TOKEN not set. Worker will idle. Set it in .env to enable the bot."
         exec sleep infinity
