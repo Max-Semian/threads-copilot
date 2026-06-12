@@ -1,12 +1,3 @@
-function escapeIFrame(s) {
-  return s
-    .replace(/&/g, '&')
-    .replace(/</g, '<')
-    .replace(/>/g, '>')
-    .replace(/"/g, '"')
-    .replace(/'/g, '&#39;');
-}
-
 async function renderReports() {
   const el = document.getElementById('section-reports');
   loading('section-reports');
@@ -43,7 +34,10 @@ async function viewReport(fmt) {
   try {
     if (fmt === 'html') {
       const html = await api('/reports/weekly?days=' + days + '&fmt=html');
-      preview.innerHTML = '<iframe srcdoc="' + escapeIFrame(html) + '" style="width:100%;height:500px;border:none;border-radius:0.5rem;background:#fff"></iframe>';
+      // Use Blob URL to avoid escaping issues
+      const blob = new Blob([html], { type: 'text/html' });
+      const url = URL.createObjectURL(blob);
+      preview.innerHTML = '<iframe src="' + url + '" style="width:100%;height:500px;border:none;border-radius:0.5rem;background:#fff"></iframe>';
     } else {
       const data = await api('/reports/weekly?days=' + days);
       preview.innerHTML = '<pre style="color:var(--text2);max-height:400px;overflow:auto">' + JSON.stringify(data, null, 2) + '</pre>';
