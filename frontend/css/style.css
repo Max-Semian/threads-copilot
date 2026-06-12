@@ -426,7 +426,6 @@ textarea { resize: vertical; min-height: 80px; }
 
 .empty-state {
   text-align: center;
-  padding: 3rem;
   color: var(--text2);
 }
 
