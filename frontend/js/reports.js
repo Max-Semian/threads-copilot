@@ -4,25 +4,21 @@ async function renderReports() {
   el.innerHTML = `
     <h2>📄 Reports</h2>
 
-    <div class="grid-2">
-      <div class="card">
-        <div class="card-title" style="margin-bottom:0.75rem">Weekly Report</div>
-        <div class="form-group" style="margin-bottom:0.75rem">
-          <label>Period (days)</label>
-          <input type="number" id="report-days" value="7" min="1" max="90" />
-        </div>
-        <div class="form-row">
-          <button class="btn-primary" onclick="viewReport('json')">📋 View JSON</button>
-          <button class="btn" onclick="viewReport('html')">🌐 View HTML</button>
-          <button class="btn-warn" onclick="sendReport()">✈ Send to Telegram</button>
-        </div>
-        <div id="report-result"></div>
+    <div class="reports-header">
+      <div class="form-group" style="margin-bottom:0;flex-shrink:0">
+        <label style="display:inline;margin-right:0.5rem">Period (days)</label>
+        <input type="number" id="report-days" value="7" min="1" max="90" style="width:70px" />
       </div>
+      <div class="form-row" style="margin:0">
+        <button class="btn-primary" onclick="viewReport('json')">📋 View JSON</button>
+        <button class="btn" onclick="viewReport('html')">🌐 View HTML</button>
+        <button class="btn-warn" onclick="sendReport()">✈ Send to Telegram</button>
+      </div>
+    </div>
 
-      <div class="card">
-        <div class="card-title">Report Preview</div>
-        <div id="report-preview" class="empty-state">Generate a report to see preview</div>
-      </div>
+    <div class="card report-window">
+      <div class="card-title">Report Preview</div>
+      <div id="report-preview" class="empty-state">Generate a report to see preview</div>
     </div>
   `;
 }

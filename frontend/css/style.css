@@ -173,6 +173,25 @@ button:hover { background: var(--surface2); }
 
 button:disabled { opacity: 0.5; cursor: not-allowed; }
 
+/* Reports layout */
+.reports-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 1rem 1.25rem;
+}
+
+.report-window .empty-state {
+  min-height: 300px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 /* Forms */
 .form-row {
   display: flex;
