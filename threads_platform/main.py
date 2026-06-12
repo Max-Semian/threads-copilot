@@ -146,7 +146,7 @@ if os.path.isdir(FRONTEND_DIR):
         app.mount("/js", StaticFiles(directory=static_path), name="js")
 
     # SPA catch-all: serve index.html for any non-API GET request
-    @app.get("/{full_path:path}")
+    @app.api_route("/{full_path:path}", methods=["GET"])
     async def serve_spa(full_path: str, request: Request):
         # Do NOT catch API routes — they should have been matched by routers above
         if full_path.startswith(("posts/", "analytics/", "leads/", "webhooks/", "reports/", "ads/", "auth/", "health")):
@@ -157,6 +157,7 @@ if os.path.isdir(FRONTEND_DIR):
     logger.info(f"Frontend SPA serving from {FRONTEND_DIR}")
 else:
     logger.warning(f"Frontend directory not found at {FRONTEND_DIR} — serving API only")
+
 
 @app.get("/health")
 async def health():
