@@ -411,6 +411,13 @@ textarea { resize: vertical; min-height: 80px; }
   color: var(--text2);
 }
 
+.table-actions {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
 .action-bar {
   display: flex;
   gap: 0.75rem;

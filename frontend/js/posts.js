@@ -37,8 +37,10 @@ async function renderPosts() {
                 <td><span class="clickable-text" onclick="openPostModal(${p.id})">${(p.text || '').slice(0, 100)}</span></td>
                 <td><span class="badge badge-yellow">pending</span></td>
                 <td>
-                  <button class="btn-success btn-sm" onclick="approvePost(${p.id})">✓ Approve</button>
-                  <button class="btn-danger btn-sm" onclick="rejectPost(${p.id})">✗ Reject</button>
+                  <div class="table-actions">
+                    <button class="btn-success btn-sm" onclick="approvePost(${p.id})">✓ Approve</button>
+                    <button class="btn-danger btn-sm" onclick="rejectPost(${p.id})">✗ Reject</button>
+                  </div>
                 </td>
               </tr>
             `).join('')}
@@ -60,8 +62,10 @@ async function renderPosts() {
                 <td><span class="clickable-text" onclick="openPostModal(${p.id})">${(p.text || '').slice(0, 100)}</span></td>
                 <td><span class="badge badge-blue">approved</span></td>
                 <td>
-                  <button class="btn-primary btn-sm" onclick="publishPost(${p.id})">🚀 Publish</button>
-                  <button class="btn-danger btn-sm" onclick="rejectPost(${p.id})">✗ Reject</button>
+                  <div class="table-actions">
+                    <button class="btn-primary btn-sm" onclick="publishPost(${p.id})">🚀 Publish</button>
+                    <button class="btn-danger btn-sm" onclick="rejectPost(${p.id})">✗ Reject</button>
+                  </div>
                 </td>
               </tr>
             `).join('')}
