@@ -3,6 +3,8 @@
  */
 const KeywordsModule = {
   activeTab: 'keywords', // keywords | negative | blocklist
+  running: new Set(),    // set of keyword IDs currently being searched
+  _statusTimeout: null,
 
   async init() {
     this.cacheElements();
@@ -41,6 +43,31 @@ const KeywordsModule = {
     }
   },
 
+  _showStatus(msg, type = 'running') {
+    const existing = document.getElementById('search-status-bar');
+    if (existing) existing.remove();
+    const bar = document.createElement('div');
+    bar.id = 'search-status-bar';
+    bar.className = `search-status-bar ${type}`;
+    if (type === 'running') {
+      bar.innerHTML = `<span class="spinner"></span> ${msg}`;
+    } else if (type === 'done') {
+      bar.innerHTML = `✅ ${msg}`;
+    } else {
+      bar.textContent = msg;
+    }
+    const toolbar = this.container?.querySelector('.toolbar');
+    if (toolbar) {
+      toolbar.parentNode.insertBefore(bar, toolbar.nextSibling);
+    }
+    if (this._statusTimeout) clearTimeout(this._statusTimeout);
+    if (type === 'done') {
+      this._statusTimeout = setTimeout(() => {
+        bar.className = 'search-status-bar idle';
+      }, 8000);
+    }
+  },
+
   async renderKeywords() {
     this.container.innerHTML = '<div class="loader">Loading keywords...</div>';
     try {
@@ -70,24 +97,29 @@ const KeywordsModule = {
       </tr></thead><tbody>`;
 
     for (const kw of keywords) {
-      html += `<tr>
+      const isRunning = this.running.has(kw.id);
+      html += `<tr class="${isRunning ? 'search-running' : ''}">
         <td>${kw.keyword}</td>
         <td>${kw.category || ''}</td>
         <td>${kw.language || 'en'}</td>
         <td><span class="badge ${kw.priority}">${kw.priority}</span></td>
-        <td><input type="checkbox" ${kw.enabled ? 'checked' : ''} onchange="KeywordsModule.toggleEnable(${kw.id}, this.checked)"></td>
+        <td><input type="checkbox" ${kw.enabled ? 'checked' : ''} onchange="KeywordsModule.toggleEnable(${kw.id}, this.checked)" ${isRunning ? 'disabled' : ''}></td>
         <td>${kw.last_run_at ? new Date(kw.last_run_at).toLocaleString() : '—'}</td>
         <td>${kw.results_count || 0}</td>
         <td class="table-actions">
-          <button onclick="KeywordsModule.runOne(${kw.id})" title="Run Now">▶️</button>
-          <button onclick="KeywordsModule.deleteKeyword(${kw.id})" title="Delete">🗑️</button>
+          ${
+            isRunning
+              ? `<span class="spinner" title="Searching..."></span>`
+              : `<button onclick="KeywordsModule.runOne(${kw.id})" title="Run Now">▶️</button>`
+          }
+          <button onclick="KeywordsModule.deleteKeyword(${kw.id})" title="Delete" ${isRunning ? 'disabled' : ''}>🗑️</button>
         </td>
       </tr>`;
     }
     html += `</tbody></table>`;
     this.container.innerHTML = html;
 
-    // Re-bind add button (since innerHTML replaced it)
+    // Re-bind add button
     document.getElementById('add-keyword-btn')?.addEventListener('click', () => this.addKeyword());
   },
 
@@ -192,21 +224,30 @@ const KeywordsModule = {
   },
 
   async runOne(id) {
+    if (this.running.has(id)) return;
+    this.running.add(id);
+    this.renderKeywords();
     try {
-      await API.post('/search/run', { keyword_id: id });
-      alert('Search triggered!');
-      this.renderKeywords();
+      const resp = await API.post('/search/run', { keyword_id: id });
+      this._showStatus(`Keyword search complete: ${resp.saved || 0} prospects saved`, 'done');
     } catch (err) {
-      alert(`Error: ${err.message}`);
+      this._showStatus(`Search failed: ${err.message}`, 'idle');
+    } finally {
+      this.running.delete(id);
+      this.renderKeywords();
     }
   },
 
   async runSearch() {
+    this._showStatus('Running keyword search pipeline...', 'running');
     try {
-      await API.post('/search/run', {});
-      alert('Search cycle triggered!');
+      const resp = await API.post('/search/run', {});
+      const summary = resp.summary || {};
+      const total = Object.values(summary).reduce((a, b) => a + b, 0);
+      this._showStatus(`Search complete: ${total} new prospects from ${Object.keys(summary).length} keywords`, 'done');
+      this.renderKeywords();
     } catch (err) {
-      alert(`Error: ${err.message}`);
+      this._showStatus(`Search failed: ${err.message}`, 'idle');
     }
   },
 
