@@ -1,5 +1,6 @@
 import logging
-from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
+import os
+from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks, UploadFile, File
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
 from typing import Optional, List
@@ -153,6 +154,20 @@ async def update_post(post_id: int, data: PostUpdate, db: Session = Depends(get_
     db.commit()
     db.refresh(post)
     return _post_to_response(post)
+
+
+@router.post("/{post_id}/upload-image")
+async def upload_post_image(post_id: int, file: UploadFile = File(...), db: Session = Depends(get_db)):
+    """Receive an image file from the bot worker and save to local disk."""
+    images_dir = "/frontend/images"
+    os.makedirs(images_dir, exist_ok=True)
+    file_path = os.path.join(images_dir, f"{post_id}.png")
+    content = await file.read()
+    with open(file_path, "wb") as f:
+        f.write(content)
+    public_url = f"/images/{post_id}.png"
+    logger.info(f"Image uploaded for post {post_id}: {file_path}")
+    return {"url": public_url}
 
 
 @router.post("/{post_id}/generate-image", response_model=dict)

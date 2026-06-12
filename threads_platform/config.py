@@ -27,6 +27,9 @@ class Settings:
     meta_access_token: str = config("META_ACCESS_TOKEN", default="")
     meta_ad_account_id: str = config("META_AD_ACCOUNT_ID", default="")
 
+    # API URL (for bot to sync images to API service)
+    api_base_url: str = config("API_BASE_URL", default="https://threads-copilot-production.up.railway.app")
+
     # API Security
     api_bearer_token: str = config("API_BEARER_TOKEN", default="change-me")
 

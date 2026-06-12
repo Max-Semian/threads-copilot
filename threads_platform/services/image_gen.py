@@ -6,6 +6,8 @@ import logging
 import os
 from typing import Optional
 
+import httpx
+
 from config import settings
 
 logger = logging.getLogger(__name__)
@@ -23,11 +25,18 @@ class ImageGenerator:
         os.makedirs(IMAGES_DIR, exist_ok=True)
 
     def _public_url(self, path: str) -> str:
-        """Convert local path to public URL using RAILWAY_PUBLIC_DOMAIN if available."""
-        domain = os.environ.get("RAILWAY_PUBLIC_DOMAIN", "")
-        if domain:
-            return f"https://{domain}{path}"
-        return path
+        """Return public URL pointing to the API service."""
+        return f"{settings.api_base_url}{path}"
+
+    def _sync_to_api(self, post_id: int, img_bytes: bytes):
+        """Upload image to the API service so it can be served via StaticFiles."""
+        try:
+            url = f"{settings.api_base_url}/posts/{post_id}/upload-image"
+            resp = httpx.post(url, files={"file": (f"{post_id}.png", img_bytes, "image/png")}, timeout=10)
+            resp.raise_for_status()
+            logger.info(f"Image synced to API for post {post_id}: {resp.json()}")
+        except Exception as e:
+            logger.warning(f"Failed to sync image to API for post {post_id}: {e}")
 
     def generate(self, prompt: str, post_id: int) -> Optional[str]:
         """
@@ -64,6 +73,10 @@ class ImageGenerator:
                 f.write(img_bytes)
 
             logger.info(f"Image saved: {file_path}")
+
+            # Sync to API service so the image is accessible via StaticFiles
+            self._sync_to_api(post_id, img_bytes)
+
             return self._public_url(f"/images/{post_id}.png")
 
         except Exception as e:
