@@ -24,6 +24,9 @@ from api.webhooks import router as webhooks_router
 from api.reports import router as reports_router
 from api.ads import router as ads_router
 from api.auth import router as auth_router
+from api.prospects import router as prospects_router
+from api.search import router as search_router
+from api.outreach import router as outreach_router
 
 logging.basicConfig(
     level=logging.INFO,
@@ -127,7 +130,7 @@ FRONTEND_DIR = "/frontend"
 FRONTEND_HTML = os.path.join(FRONTEND_DIR, "index.html")
 HAS_FRONTEND = os.path.isdir(FRONTEND_DIR)
 
-API_PREFIXES = ("/posts", "/analytics", "/leads", "/webhooks", "/reports", "/ads", "/auth", "/health", "/docs", "/redoc", "/openapi.json")
+API_PREFIXES = ("/posts", "/analytics", "/leads", "/webhooks", "/reports", "/ads", "/auth", "/prospects", "/outreach", "/search", "/health", "/docs", "/redoc", "/openapi.json")
 
 
 async def spa_middleware(request: Request, call_next):
@@ -177,6 +180,9 @@ app.include_router(webhooks_router)
 app.include_router(reports_router)
 app.include_router(ads_router)
 app.include_router(auth_router)
+app.include_router(prospects_router)
+app.include_router(search_router)
+app.include_router(outreach_router)
 
 
 @app.get("/health")

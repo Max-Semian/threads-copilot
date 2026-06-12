@@ -221,9 +221,116 @@ def weekly_generation():
         db.close()
 
 
+def prospect_search_cycle():
+    """Run prospect hunter pipeline — search due keywords."""
+    logger.info("Running prospect search cycle...")
+    from services.prospect_hunter import ProspectHunter
+    db = SessionLocal()
+    try:
+        hunter = ProspectHunter(db)
+        summary = hunter.run_pipeline()
+        logger.info(f"Prospect search complete: {summary}")
+    except Exception as e:
+        logger.error(f"Prospect search failed: {e}")
+    finally:
+        db.close()
+
+
+def seed_keywords():
+    """Seed default keywords into the database if empty."""
+    from models.keyword import KeywordSearch, KeywordCategory, KeywordLanguage, KeywordPriority
+    db = SessionLocal()
+    try:
+        existing = db.query(KeywordSearch).count()
+        if existing > 0:
+            logger.info(f"Keywords already seeded ({existing} exist), skipping")
+            return
+
+        keywords = [
+            # --- Themes & Plugins (EN) ---
+            ("shopify speed slow", KeywordCategory.THEMES_PLUGINS, KeywordLanguage.EN, KeywordPriority.HIGH),
+            ("shopify theme sucks", KeywordCategory.THEMES_PLUGINS, KeywordLanguage.EN, KeywordPriority.HIGH),
+            ("optimize shopify store", KeywordCategory.THEMES_PLUGINS, KeywordLanguage.EN, KeywordPriority.HIGH),
+            ("need a new shopify theme", KeywordCategory.THEMES_PLUGINS, KeywordLanguage.EN, KeywordPriority.MEDIUM),
+            ("custom shopify design", KeywordCategory.THEMES_PLUGINS, KeywordLanguage.EN, KeywordPriority.MEDIUM),
+            ("shopify liquid help", KeywordCategory.THEMES_PLUGINS, KeywordLanguage.EN, KeywordPriority.MEDIUM),
+            ("need shopify app recommendation", KeywordCategory.THEMES_PLUGINS, KeywordLanguage.EN, KeywordPriority.MEDIUM),
+            ("shopify app replacement", KeywordCategory.THEMES_PLUGINS, KeywordLanguage.EN, KeywordPriority.MEDIUM),
+            ("custom shopify features", KeywordCategory.THEMES_PLUGINS, KeywordLanguage.EN, KeywordPriority.MEDIUM),
+            ("how to add custom section shopify", KeywordCategory.THEMES_PLUGINS, KeywordLanguage.EN, KeywordPriority.MEDIUM),
+            # --- Themes & Plugins (RU) ---
+            ("рекомендации по теме shopify", KeywordCategory.THEMES_PLUGINS, KeywordLanguage.RU, KeywordPriority.MEDIUM),
+            ("разработчик shopify темы", KeywordCategory.THEMES_PLUGINS, KeywordLanguage.RU, KeywordPriority.HIGH),
+            ("ищу плагин для shopify", KeywordCategory.THEMES_PLUGINS, KeywordLanguage.RU, KeywordPriority.HIGH),
+            # --- Automation (EN) ---
+            ("shopify manual tasks", KeywordCategory.AUTOMATION, KeywordLanguage.EN, KeywordPriority.HIGH),
+            ("automate shopify", KeywordCategory.AUTOMATION, KeywordLanguage.EN, KeywordPriority.HIGH),
+            ("shopify inventory sync", KeywordCategory.AUTOMATION, KeywordLanguage.EN, KeywordPriority.MEDIUM),
+            ("shopify wholesale automation", KeywordCategory.AUTOMATION, KeywordLanguage.EN, KeywordPriority.MEDIUM),
+            ("shopify webhooks issue", KeywordCategory.AUTOMATION, KeywordLanguage.EN, KeywordPriority.MEDIUM),
+            ("shopify graphql api help", KeywordCategory.AUTOMATION, KeywordLanguage.EN, KeywordPriority.MEDIUM),
+            # --- Automation (RU) ---
+            ("автоматизация shopify", KeywordCategory.AUTOMATION, KeywordLanguage.RU, KeywordPriority.HIGH),
+            ("выгрузка товаров shopify", KeywordCategory.AUTOMATION, KeywordLanguage.RU, KeywordPriority.HIGH),
+            # --- SEO Tool (EN) ---
+            ("shopify seo drop", KeywordCategory.SEO_TOOL, KeywordLanguage.EN, KeywordPriority.HIGH),
+            ("shopify canonical issue", KeywordCategory.SEO_TOOL, KeywordLanguage.EN, KeywordPriority.HIGH),
+            ("shopify robots.txt template", KeywordCategory.SEO_TOOL, KeywordLanguage.EN, KeywordPriority.MEDIUM),
+            ("shopify apps slowing down seo", KeywordCategory.SEO_TOOL, KeywordLanguage.EN, KeywordPriority.MEDIUM),
+            ("shopify indexing issue", KeywordCategory.SEO_TOOL, KeywordLanguage.EN, KeywordPriority.HIGH),
+            ("shopify google search console errors", KeywordCategory.SEO_TOOL, KeywordLanguage.EN, KeywordPriority.MEDIUM),
+            # --- SEO Tool (RU) ---
+            ("seo для shopify", KeywordCategory.SEO_TOOL, KeywordLanguage.RU, KeywordPriority.HIGH),
+            ("просадка трафика shopify", KeywordCategory.SEO_TOOL, KeywordLanguage.RU, KeywordPriority.HIGH),
+            # --- Migration (EN) — from original plan ---
+            ("need a Shopify developer", KeywordCategory.MIGRATION, KeywordLanguage.EN, KeywordPriority.HIGH),
+            ("Shopify migration", KeywordCategory.MIGRATION, KeywordLanguage.EN, KeywordPriority.HIGH),
+            ("moving from Wix to Shopify", KeywordCategory.MIGRATION, KeywordLanguage.EN, KeywordPriority.HIGH),
+            ("Squarespace to Shopify", KeywordCategory.MIGRATION, KeywordLanguage.EN, KeywordPriority.HIGH),
+            ("WordPress to Shopify", KeywordCategory.MIGRATION, KeywordLanguage.EN, KeywordPriority.HIGH),
+            ("hire Shopify expert", KeywordCategory.MIGRATION, KeywordLanguage.EN, KeywordPriority.HIGH),
+            ("my online store is slow", KeywordCategory.MIGRATION, KeywordLanguage.EN, KeywordPriority.MEDIUM),
+            ("Wix site is terrible", KeywordCategory.MIGRATION, KeywordLanguage.EN, KeywordPriority.HIGH),
+            ("hate my Squarespace site", KeywordCategory.MIGRATION, KeywordLanguage.EN, KeywordPriority.HIGH),
+        ]
+
+        for kw_text, category, lang, priority in keywords:
+            kw = KeywordSearch(
+                keyword=kw_text,
+                category=category,
+                language=lang,
+                priority=priority,
+                enabled=True,
+            )
+            db.add(kw)
+
+        # Also seed negative keywords
+        from models.blocklist import NegativeKeyword
+        negative_keywords = [
+            "course", "course sale", "dropshipping guide", "make money fast",
+            "sign up for my masterclass", "webinar", "free training", "get rich",
+            "курс", "вебинар", "дропшиппинг обучение", "заработок без вложений",
+            "guru", "coach", "follow for more", "subscribe now",
+        ]
+        for nk_text in negative_keywords:
+            nk = NegativeKeyword(keyword=nk_text.lower())
+            db.add(nk)
+
+        db.commit()
+        logger.info(f"Seeded {len(keywords)} keywords and {len(negative_keywords)} negative keywords")
+
+    except Exception as e:
+        logger.error(f"Keyword seeding failed: {e}")
+    finally:
+        db.close()
+
+
 def main():
     init_db()
     logger.info("Starting Threads Scheduler Worker...")
+
+    # Seed keywords on first run
+    seed_keywords()
 
     scheduler = BlockingScheduler()
 
@@ -244,6 +351,9 @@ def main():
 
     # Weekly report (Monday 09:00)
     scheduler.add_job(weekly_report, CronTrigger(day_of_week="mon", hour=9, minute=0), id="weekly_report")
+
+    # Prospect Hunter — run every 30 minutes (rotates through due keywords)
+    scheduler.add_job(prospect_search_cycle, IntervalTrigger(minutes=30), id="prospect_search")
 
     try:
         scheduler.start()

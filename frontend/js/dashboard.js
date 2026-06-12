@@ -2,10 +2,11 @@ async function renderDashboard() {
   const el = document.getElementById('section-dashboard');
   loading('section-dashboard');
   try {
-    const [summary, pending, posts] = await Promise.all([
+    const [summary, pending, posts, prospectStats] = await Promise.all([
       api('/analytics/summary'),
       api('/posts/pending'),
       api('/posts/?status=published'),
+      api('/prospects/stats').catch(() => ({ total: 0, hot: 0, warm: 0, cold: 0, contacted: 0, converted: 0 })),
     ]);
 
     el.innerHTML = `
@@ -26,6 +27,25 @@ async function renderDashboard() {
         <div class="card">
           <div class="card-title">Total Leads</div>
           <div class="card-value">${summary.total_leads || 0}</div>
+        </div>
+      </div>
+
+      <div class="grid-4" style="margin-top:1rem">
+        <div class="card" style="border-left:3px solid #f44336">
+          <div class="card-title">🔥 Hot Prospects</div>
+          <div class="card-value">${prospectStats.hot || 0}</div>
+        </div>
+        <div class="card" style="border-left:3px solid #ff9800">
+          <div class="card-title">🟡 Warm Prospects</div>
+          <div class="card-value">${prospectStats.warm || 0}</div>
+        </div>
+        <div class="card" style="border-left:3px solid #4f8ef7">
+          <div class="card-title">💬 Contacted</div>
+          <div class="card-value">${prospectStats.contacted || 0}</div>
+        </div>
+        <div class="card" style="border-left:3px solid #22c55e">
+          <div class="card-title">✅ Converted</div>
+          <div class="card-value">${prospectStats.converted || 0}</div>
         </div>
       </div>
 

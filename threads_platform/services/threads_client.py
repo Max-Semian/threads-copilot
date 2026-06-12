@@ -135,3 +135,36 @@ class ThreadsClient:
             if name and values:
                 result[name] = values[0].get("value", 0)
         return result
+
+    async def reply_to_post(self, post_id: str, message: str) -> str:
+        """
+        Post a reply to a Threads post.
+        POST /{post_id}/replies
+
+        Returns the reply's threads ID.
+        """
+        data = {
+            "message": message[:500],
+        }
+        result = await self._post(f"{post_id}/replies", data=data)
+        return result.get("id")
+
+    async def search_posts(self, keyword: str, limit: int = 50) -> list[dict]:
+        """
+        Search public Threads posts by keyword.
+        Requires threads_keyword_search permission.
+
+        Returns list of dicts with fields:
+          id, text, username, user_id, media_type, timestamp,
+          like_count, reply_count, repost_count
+        """
+        uid = await self.user_id
+        result = await self._get(
+            f"{uid}/threads_search",
+            params={
+                "q": keyword,
+                "limit": min(limit, 50),
+                "fields": "id,text,username,user_id,media_type,timestamp,like_count,reply_count,repost_count",
+            },
+        )
+        return result.get("data", [])

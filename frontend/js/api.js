@@ -54,6 +54,23 @@ async function api(path, options = {}) {
   return res.json();
 }
 
+// Shorthand methods
+const API = {
+  get: (path) => api(path),
+  post: (path, body) => api(path, { method: 'POST', body }),
+  patch: (path, body) => api(path, { method: 'PATCH', body }),
+  delete: (path) => api(path, { method: 'DELETE' }),
+  download: async (path) => {
+    const url = `${API_BASE}${path}`;
+    const headers = {};
+    const token = getToken();
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const res = await fetch(url, { headers });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.blob();
+  },
+};
+
 function toast(msg, type = 'info') {
   const container = document.getElementById('toast');
   const el = document.createElement('div');

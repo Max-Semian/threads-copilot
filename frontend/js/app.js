@@ -53,6 +53,8 @@ function renderSection(name) {
     case 'leads': renderLeads(); break;
     case 'ads': renderAds(); break;
     case 'reports': renderReports(); break;
+    case 'prospects': ProspectsModule.init(); break;
+    case 'keywords': KeywordsModule.init(); break;
   }
 }
 

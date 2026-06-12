@@ -5,6 +5,7 @@ Telegram bot for post review workflow.
 - Sends alerts on errors
 """
 import asyncio
+import json
 import logging
 from typing import Optional
 
@@ -14,11 +15,17 @@ from telegram.ext import (
     CommandHandler,
     CallbackQueryHandler,
     ContextTypes,
+    MessageHandler,
+    filters,
 )
 
 from db.database import SessionLocal
 from models.post import Post, PostStatus
+from models.prospect import Prospect, ProspectStatus, IntentLevel
+from models.outreach import OutreachAttempt, OutreachStatus
+from models.blocklist import BlocklistEntry
 from services.content_gen import ContentGenerator
+from bot.prospect_review import register_handlers as register_prospect_handlers
 from config import settings
 
 logger = logging.getLogger(__name__)
@@ -29,6 +36,13 @@ CB_REJECT = "reject_"
 CB_REGENERATE = "regenerate_"
 CB_NEXT = "next_"
 CB_GENERATE = "gen_"
+
+# Prospect review callback prefixes
+CB_PROSPECT_REPLY = "preply_"
+CB_PROSPECT_SKIP = "pskip_"
+CB_PROSPECT_IGNORE = "pignore_"
+CB_PROSPECT_SEND = "psend_"
+CB_PROSPECT_NEXT = "pnext_"
 
 
 class ReviewBot:
@@ -45,6 +59,9 @@ class ReviewBot:
         self.app.add_handler(CommandHandler("pending", self.cmd_pending))
         self.app.add_handler(CommandHandler("publish", self.cmd_publish))
         self.app.add_handler(CallbackQueryHandler(self.handle_callback))
+
+        # Register prospect handlers
+        register_prospect_handlers(self.app)
 
         # Session storage for pagination
         self._current_page: dict[int, int] = {}  # chat_id -> page
