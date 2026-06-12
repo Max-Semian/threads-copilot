@@ -63,17 +63,10 @@ body {
 .nav-link.active { color: var(--accent); border-left-color: var(--accent); background: rgba(79, 142, 247, 0.08); }
 
 /* Main */
-#app-root {
-  display: flex;
-  min-height: 100vh;
-}
-
 .main-content {
   flex: 1;
   padding: 2rem;
   max-width: 1200px;
-  overflow-x: hidden;
-  min-width: 0;
 }
 
 .hidden { display: none !important; }
