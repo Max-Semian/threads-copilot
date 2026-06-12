@@ -16,6 +16,7 @@ from slowapi.errors import RateLimitExceeded
 from db.database import init_db
 from config import settings
 from services.auth import optional_auth_middleware
+from services.scheduler import seed_keywords
 
 from api.threads import router as posts_router
 from api.analytics import router as analytics_router
@@ -93,6 +94,8 @@ async def lifespan(app: FastAPI):
     logger.info("Starting Threads API Platform...")
     init_db()
     logger.info("Database tables ready.")
+    seed_keywords()
+    logger.info("Keywords seeded.")
     yield
     logger.info("Shutting down...")
 
