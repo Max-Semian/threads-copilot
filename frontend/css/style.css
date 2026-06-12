@@ -63,6 +63,10 @@ body {
 .nav-link.active { color: var(--accent); border-left-color: var(--accent); background: rgba(79, 142, 247, 0.08); }
 
 /* Main */
+#app-root {
+  display: flex;
+}
+
 .main-content {
   flex: 1;
   padding: 2rem;
