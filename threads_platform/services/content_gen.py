@@ -1,5 +1,5 @@
 """
-Content generation module using Google Gemini Flash.
+Content generation module using Google Gemini (via google-genai SDK).
 Generates batches of posts for Shopify/e-commerce niche.
 """
 import json
@@ -7,7 +7,7 @@ import logging
 from typing import List, Optional
 from sqlalchemy.orm import Session
 
-import google.generativeai as genai
+from google import genai
 
 from config import settings
 from models.post import Post, PostStatus
@@ -37,34 +37,30 @@ Rules:
 
 
 class ContentGenerator:
-    """Generate post content using Gemini Flash."""
+    """Generate post content using Gemini."""
 
     def __init__(self, db: Optional[Session] = None):
         self.db = db or SessionLocal()
-        self._init_model()
+        self._client = genai.Client(api_key=settings.gemini_api_key)
+        self._model = "gemini-2.5-flash"
 
-    def _init_model(self):
-        if not settings.gemini_api_key:
-            raise ValueError(
-                "Gemini API key not configured. "
-                "Set GEMINI_API_KEY in your .env file. "
-                "Get a key at: https://aistudio.google.com/apikey"
-            )
-        genai.configure(api_key=settings.gemini_api_key)
-        self.model = genai.GenerativeModel(
-            "gemini-2.5-flash",
-            generation_config=genai.types.GenerationConfig(
-                temperature=0.9,
-                top_p=0.95,
-            ),
+    def _generate_json(self, prompt: str) -> str:
+        """Send prompt to Gemini and return raw text response."""
+        response = self._client.models.generate_content(
+            model=self._model,
+            contents=prompt,
+            config={
+                "temperature": 0.9,
+                "top_p": 0.95,
+            },
         )
+        return response.text.strip()
 
     def generate_batch(self, count: int = 10) -> List[dict]:
         """Generate a batch of posts. Returns list of dicts."""
         prompt = SYSTEM_PROMPT.format(count=count)
         try:
-            response = self.model.generate_content(prompt)
-            text = response.text.strip()
+            text = self._generate_json(prompt)
 
             # Gemini returns JSON wrapped in ```json ... ``` sometimes
             if text.startswith("```"):
@@ -139,8 +135,7 @@ Additional context: {context or '—'}
 Format: JSON {{"title": "...", "text": "...", "image_prompt": "..."}}
 Text up to 500 characters. Language: English (US)."""
         try:
-            response = self.model.generate_content(prompt)
-            text = response.text.strip()
+            text = self._generate_json(prompt)
             if text.startswith("```"):
                 text = text.strip("`")
                 if text.startswith("json"):
