@@ -2,11 +2,12 @@ import logging
 import os
 import time
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Callable
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, FileResponse
+from fastapi.responses import JSONResponse, FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
@@ -66,7 +67,6 @@ async def catch_5xx_middleware(request: Request, call_next: Callable):
         response = await call_next(request)
         elapsed = time.time() - start
         if response.status_code >= 500:
-            # Read response body if possible
             detail = "Internal server error"
             try:
                 body = await request.json()
@@ -116,13 +116,57 @@ app.add_middleware(
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
-# 3. Auth middleware (applied as a middleware instead of global Depends for simplicity)
+# 3. Auth middleware
 app.middleware("http")(optional_auth_middleware)
 
 # 4. 5xx catch & notify
 app.middleware("http")(catch_5xx_middleware)
 
-# Register routers first (they take priority over StaticFiles)
+# 5. SPA middleware — serve static files for non-API GET requests
+FRONTEND_DIR = "/frontend"
+FRONTEND_HTML = os.path.join(FRONTEND_DIR, "index.html")
+HAS_FRONTEND = os.path.isdir(FRONTEND_DIR)
+
+API_PREFIXES = ("/posts", "/analytics", "/leads", "/webhooks", "/reports", "/ads", "/auth", "/health", "/docs", "/redoc", "/openapi.json")
+
+
+async def spa_middleware(request: Request, call_next):
+    """Middleware: serve frontend SPA for non-API GET requests."""
+    if request.method != "GET" or not HAS_FRONTEND:
+        return await call_next(request)
+
+    path = request.url.path
+
+    # Let API routes pass through
+    if path.startswith(API_PREFIXES):
+        return await call_next(request)
+
+    # Already handled by StaticFiles mounts
+    if path.startswith(("/css/", "/js/")):
+        return await call_next(request)
+
+    # Serve file if it exists, otherwise index.html (SPA)
+    file_path = os.path.join(FRONTEND_DIR, path.lstrip("/"))
+    if os.path.isfile(file_path):
+        return FileResponse(file_path)
+    return FileResponse(FRONTEND_HTML)
+
+
+app.middleware("http")(spa_middleware)
+
+# Static assets (css/js) — mounted before routers so they take priority on /css/* /js/*
+if HAS_FRONTEND:
+    css_path = os.path.join(FRONTEND_DIR, "css")
+    if os.path.isdir(css_path):
+        app.mount("/css", StaticFiles(directory=css_path), name="css")
+    js_path = os.path.join(FRONTEND_DIR, "js")
+    if os.path.isdir(js_path):
+        app.mount("/js", StaticFiles(directory=js_path), name="js")
+    logger.info(f"Frontend SPA serving from {FRONTEND_DIR}")
+else:
+    logger.warning(f"Frontend directory not found at {FRONTEND_DIR} — serving API only")
+
+# Register routers
 app.include_router(posts_router)
 app.include_router(analytics_router)
 app.include_router(leads_router)
@@ -130,33 +174,6 @@ app.include_router(webhooks_router)
 app.include_router(reports_router)
 app.include_router(ads_router)
 app.include_router(auth_router)
-
-# Serve frontend static files individually instead of mount (mount intercepts API routes)
-FRONTEND_DIR = "/frontend"
-FRONTEND_HTML = os.path.join(FRONTEND_DIR, "index.html")
-
-if os.path.isdir(FRONTEND_DIR):
-    # Static assets (css/js)
-    from fastapi.staticfiles import StaticFiles
-    static_path = os.path.join(FRONTEND_DIR, "css")
-    if os.path.isdir(static_path):
-        app.mount("/css", StaticFiles(directory=static_path), name="css")
-    static_path = os.path.join(FRONTEND_DIR, "js")
-    if os.path.isdir(static_path):
-        app.mount("/js", StaticFiles(directory=static_path), name="js")
-
-    # SPA catch-all: serve index.html for any non-API GET request
-    @app.api_route("/{full_path:path}", methods=["GET"])
-    async def serve_spa(full_path: str, request: Request):
-        # Do NOT catch API routes — they should have been matched by routers above
-        if full_path.startswith(("posts/", "analytics/", "leads/", "webhooks/", "reports/", "ads/", "auth/", "health")):
-            return JSONResponse(status_code=404, content={"detail": "Not found"})
-        if os.path.isfile(os.path.join(FRONTEND_DIR, full_path)):
-            return FileResponse(os.path.join(FRONTEND_DIR, full_path))
-        return FileResponse(FRONTEND_HTML)
-    logger.info(f"Frontend SPA serving from {FRONTEND_DIR}")
-else:
-    logger.warning(f"Frontend directory not found at {FRONTEND_DIR} — serving API only")
 
 
 @app.get("/health")
