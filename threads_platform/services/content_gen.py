@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from google import genai
 
 from config import settings
-from models.post import Post, PostStatus
+from models.post import Post, PostStatus, PostType
 from db.database import SessionLocal
 from services.image_gen import ImageGenerator
 
@@ -107,7 +107,7 @@ class ContentGenerator:
         return saved
 
     def _generate_images_for_posts(self, posts: List[Post]):
-        """Generate images for each post using Imagen, update image_url in DB."""
+        """Generate images for each post using Imagen, update image_url and post_type in DB."""
         gen = ImageGenerator()
         for post in posts:
             if not post.image_prompt:
@@ -115,6 +115,7 @@ class ContentGenerator:
             url = gen.generate(post.image_prompt, post.id)
             if url:
                 post.image_url = url
+                post.post_type = PostType.IMAGE
         self.db.commit()
         for p in posts:
             self.db.refresh(p)
@@ -156,6 +157,7 @@ Text up to 500 characters. Language: English (US)."""
                 url = gen.generate(post.image_prompt, post.id)
                 if url:
                     post.image_url = url
+                    post.post_type = PostType.IMAGE
                     self.db.commit()
                     self.db.refresh(post)
 
