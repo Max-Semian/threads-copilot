@@ -720,6 +720,30 @@ class ReviewBot:
                         "⚠️ Post #{} has no text — publishing IMAGE without caption.".format(post.id)
                     )
 
+            # Make image_url absolute for Meta API (it needs to download the file)
+            image_url = post.image_url
+            if image_url and image_url.startswith("/"):
+                image_url = f"{settings.api_base_url}{image_url}"
+
+            # For IMAGE posts, verify the file actually exists before publishing
+            if post.post_type.value == "IMAGE" and image_url:
+                import httpx
+                try:
+                    head_resp = await httpx.AsyncClient(timeout=5.0).head(image_url, follow_redirects=True)
+                    if head_resp.status_code != 200:
+                        await update.message.reply_text(
+                            "❌ Post #{} has image_url `{}` but the file returns HTTP {} — "
+                            "image file does not exist. Try regenerating the post.".format(
+                                post.id, image_url, head_resp.status_code
+                            )
+                        )
+                        return
+                except Exception as e:
+                    await update.message.reply_text(
+                        "❌ Could not verify image URL for post #{}: {}".format(post.id, str(e)[:100])
+                    )
+                    return
+
             await update.message.reply_text(f"🚀 Publishing post #{post.id}...")
             client = ThreadsClient(token)
 
@@ -727,7 +751,7 @@ class ReviewBot:
                 if post.post_type.value == "TEXT":
                     container_id = await client.create_text_container(post.text)
                 elif post.post_type.value == "IMAGE":
-                    container_id = await client.create_image_container(post.image_url, post.text)
+                    container_id = await client.create_image_container(image_url, post.text)
                 else:
                     container_id = await client.create_text_container(post.text)
 
