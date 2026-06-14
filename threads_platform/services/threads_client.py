@@ -1,5 +1,6 @@
 import logging
 from typing import Optional
+from urllib.parse import urlencode
 import httpx
 from config import settings
 
@@ -52,13 +53,16 @@ class ThreadsClient:
         data = data or {}
         resp = await self.client.post(
             f"{THREADS_GRAPH_URL}/{path}",
-            data=data,
+            content=urlencode(data),
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
             params={"access_token": self.access_token},
         )
         resp.raise_for_status()
         return resp.json()
 
     async def create_text_container(self, text: str) -> str:
+        if not text or not text.strip():
+            raise ValueError("Text content is empty — cannot create a TEXT container without text.")
         uid = await self.user_id
         data = {
             "media_type": "TEXT",
@@ -68,6 +72,8 @@ class ThreadsClient:
         return result.get("id")
 
     async def create_image_container(self, image_url: str, text: Optional[str] = None) -> str:
+        if not image_url:
+            raise ValueError("Image URL is empty — cannot create an IMAGE container without a valid image_url.")
         uid = await self.user_id
         data = {
             "media_type": "IMAGE",

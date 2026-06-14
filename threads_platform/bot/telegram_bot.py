@@ -702,6 +702,24 @@ class ReviewBot:
                 await update.message.reply_text("❌ No valid access token.")
                 return
 
+            # --- Pre-validation ---
+            if post.post_type.value == "TEXT":
+                if not post.text or not post.text.strip():
+                    await update.message.reply_text(
+                        "❌ Post #{} has empty text — cannot publish a TEXT post without content.".format(post.id)
+                    )
+                    return
+            elif post.post_type.value in ("IMAGE", "VIDEO"):
+                if not post.image_url:
+                    await update.message.reply_text(
+                        "❌ Post #{} has no image_url — cannot publish an {} post.".format(post.id, post.post_type.value)
+                    )
+                    return
+                if not post.text or not post.text.strip():
+                    await update.message.reply_text(
+                        "⚠️ Post #{} has no text — publishing IMAGE without caption.".format(post.id)
+                    )
+
             await update.message.reply_text(f"🚀 Publishing post #{post.id}...")
             client = ThreadsClient(token)
 
@@ -709,7 +727,7 @@ class ReviewBot:
                 if post.post_type.value == "TEXT":
                     container_id = await client.create_text_container(post.text)
                 elif post.post_type.value == "IMAGE":
-                    container_id = await client.create_image_container(post.image_url or "", post.text)
+                    container_id = await client.create_image_container(post.image_url, post.text)
                 else:
                     container_id = await client.create_text_container(post.text)
 
