@@ -51,12 +51,19 @@ class ThreadsClient:
 
     async def _post(self, path: str, data: dict = None) -> dict:
         data = data or {}
+        url = f"{THREADS_GRAPH_URL}/{path}"
+        logger.debug("POST %s data=%s", url, data)
         resp = await self.client.post(
-            f"{THREADS_GRAPH_URL}/{path}",
+            url,
             content=urlencode(data),
             headers={"Content-Type": "application/x-www-form-urlencoded"},
             params={"access_token": self.access_token},
         )
+        if not resp.is_success:
+            logger.error(
+                "Meta API %s %s failed: status=%s body=%s",
+                resp.request.method, url, resp.status_code, resp.text,
+            )
         resp.raise_for_status()
         return resp.json()
 
