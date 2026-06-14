@@ -37,6 +37,21 @@ from config import settings
 
 logger = logging.getLogger(__name__)
 
+# ──────────────────────────────────────────────────────────
+# Helper: escape Markdown special chars for parse_mode="Markdown"
+# ──────────────────────────────────────────────────────────
+
+def escape_md(text: str) -> str:
+    """Escape special characters for Telegram legacy Markdown (parse_mode='Markdown').
+    Escapes: _, *, `, [, ]  — these break parsing when unbalanced in user content.
+    """
+    if not text:
+        return ""
+    for ch in ("_", "*", "`", "[", "]"):
+        text = text.replace(ch, f"\\{ch}")
+    return text
+
+
 # Callback data prefixes
 CB_APPROVE = "approve_"
 CB_REJECT = "reject_"
@@ -269,15 +284,18 @@ class ReviewBot:
             idx = min(page, total - 1)
             post = pending[idx]
 
+            safe_title = escape_md(post.title or "Без заголовка")
+            safe_text = escape_md(post.text or "")
             text = (
                 f"📝 *Post {idx + 1}/{total}*  ⏳ PENDING\n"
                 f"🆔 `{post.id}`\n"
                 f"📅 {post.created_at.strftime('%d.%m %H:%M') if post.created_at else '—'}\n\n"
-                f"*{post.title or 'Без заголовка'}*\n\n"
-                f"{post.text}"
+                f"*{safe_title}*\n\n"
+                f"{safe_text}"
             )
             if post.image_prompt:
-                text += f"\n\n🎨 *Image:* {post.image_prompt[:100]}..."
+                safe_prompt = escape_md(post.image_prompt[:100])
+                text += f"\n\n🎨 *Image:* {safe_prompt}..."
 
             keyboard = []
             row = []
@@ -368,8 +386,8 @@ class ReviewBot:
             lines.append("")
             for p in page_posts:
                 icon = status_icons.get(p.status, "📄")
-                title_short = (p.title or "Без заголовка")[:50]
-                text_preview = (p.text or "")[:100].replace("\n", " ")
+                title_short = escape_md((p.title or "Без заголовка")[:50])
+                text_preview = escape_md((p.text or "")[:100].replace("\n", " "))
                 dt = p.created_at.strftime("%d.%m %H:%M") if p.created_at else "—"
                 lines.append(f"{icon} `{p.id}` *{title_short}*")
                 lines.append(f"   _{text_preview}..._  ─ {dt}")
@@ -476,6 +494,10 @@ class ReviewBot:
         }
         status_str = status_icons.get(post.status, str(post.status.value))
 
+        safe_title = escape_md(post.title or "—")
+        safe_text = escape_md(post.text or "—")
+        safe_prompt = escape_md(post.image_prompt or "")
+
         text = (
             f"📝 *Post #{post.id}*  {status_str}\n"
             f"📅 Created: {post.created_at.strftime('%d.%m.%Y %H:%M') if post.created_at else '—'}\n"
@@ -484,10 +506,10 @@ class ReviewBot:
             text += f"📅 Published: {post.published_at.strftime('%d.%m.%Y %H:%M')}\n"
         if post.threads_post_id:
             text += f"🔗 Threads ID: `{post.threads_post_id}`\n"
-        text += f"\n*Title:* {post.title or '—'}\n"
-        text += f"\n*Text:*\n{post.text or '—'}\n"
-        if post.image_prompt:
-            text += f"\n🎨 *Image prompt:* {post.image_prompt}"
+        text += f"\n*Title:* {safe_title}\n"
+        text += f"\n*Text:*\n{safe_text}\n"
+        if safe_prompt:
+            text += f"\n🎨 *Image prompt:* {safe_prompt}"
 
         keyboard = []
 
@@ -543,8 +565,6 @@ class ReviewBot:
 
             # Try sending as photo; fall back to text if it fails
             try:
-                if update.callback_query:
-                    await update.callback_query.delete_message()
                 await context.bot.send_photo(
                     chat_id=chat_id,
                     photo=photo_url,
@@ -552,10 +572,13 @@ class ReviewBot:
                     reply_markup=reply_markup,
                     parse_mode="Markdown",
                 )
+                # Only delete the callback message AFTER successful photo send
+                if update.callback_query:
+                    await update.callback_query.delete_message()
                 return
             except Exception as e:
                 logger.warning(f"Failed to send photo for post {post.id}: {e}. Falling back to text.")
-                # Fall through to text mode — send new message (don't try editMessage on deleted msg)
+                # Fall through to text mode — send new message
 
         if update.callback_query:
             await context.bot.send_message(

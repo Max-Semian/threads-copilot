@@ -62,10 +62,15 @@ def publish_queued_posts():
         async def publish():
             client = ThreadsClient(token)
             try:
+                # Make image_url absolute for Meta API (it needs to download the file)
+                image_url = post.image_url
+                if image_url and image_url.startswith("/"):
+                    image_url = f"{settings.api_base_url}{image_url}"
+
                 if post.post_type.value == "TEXT":
                     container_id = await client.create_text_container(post.text)
                 elif post.post_type.value == "IMAGE":
-                    container_id = await client.create_image_container(post.image_url, post.text)
+                    container_id = await client.create_image_container(image_url, post.text)
                 else:
                     logger.error(f"Unsupported type: {post.post_type}")
                     return
