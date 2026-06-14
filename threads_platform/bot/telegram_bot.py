@@ -262,7 +262,7 @@ class ReviewBot:
         await self._send_pending_page(update, context, chat_id, 0)
 
     async def _send_pending_page(self, update: Update, context: ContextTypes.DEFAULT_TYPE, chat_id: int, page: int):
-        """Send a page of pending posts."""
+        """Send a page of pending posts. Sends photo if image_url available, otherwise text."""
         db = SessionLocal()
         try:
             pending = (
@@ -317,13 +317,36 @@ class ReviewBot:
 
             reply_markup = InlineKeyboardMarkup(keyboard)
 
+            # Determine if we should send as photo
+            has_photo = bool(post.image_url)
+            photo_url = None
+            if has_photo:
+                photo_url = post.image_url
+                if photo_url.startswith("/"):
+                    photo_url = f"{settings.api_base_url}{photo_url}"
+
             if update.callback_query:
-                try:
-                    await update.callback_query.edit_message_text(
-                        text, reply_markup=reply_markup, parse_mode="Markdown"
-                    )
-                except Exception:
-                    # Message may be a photo (no text to edit) — send new instead
+                # We're navigating — delete old message and send new one
+                # (this handles switching between photo and text posts)
+                await update.callback_query.delete_message()
+                if has_photo:
+                    try:
+                        await context.bot.send_photo(
+                            chat_id=chat_id,
+                            photo=photo_url,
+                            caption=text,
+                            reply_markup=reply_markup,
+                            parse_mode="Markdown",
+                        )
+                    except Exception as e:
+                        logger.warning(f"Failed to send photo in pending page for post {post.id}: {e}. Sending text.")
+                        await context.bot.send_message(
+                            chat_id=chat_id,
+                            text=text,
+                            reply_markup=reply_markup,
+                            parse_mode="Markdown",
+                        )
+                else:
                     await context.bot.send_message(
                         chat_id=chat_id,
                         text=text,
@@ -331,7 +354,21 @@ class ReviewBot:
                         parse_mode="Markdown",
                     )
             else:
-                await update.message.reply_text(text, reply_markup=reply_markup, parse_mode="Markdown")
+                # First invocation from /pending command
+                if has_photo:
+                    try:
+                        await context.bot.send_photo(
+                            chat_id=chat_id,
+                            photo=photo_url,
+                            caption=text,
+                            reply_markup=reply_markup,
+                            parse_mode="Markdown",
+                        )
+                    except Exception as e:
+                        logger.warning(f"Failed to send photo in pending page for post {post.id}: {e}. Sending text.")
+                        await update.message.reply_text(text, reply_markup=reply_markup, parse_mode="Markdown")
+                else:
+                    await update.message.reply_text(text, reply_markup=reply_markup, parse_mode="Markdown")
 
         finally:
             db.close()

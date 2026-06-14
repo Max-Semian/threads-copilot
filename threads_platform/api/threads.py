@@ -137,7 +137,12 @@ async def schedule_post(post_data: PostCreate, background_tasks: BackgroundTasks
 
 @router.get("/pending", response_model=List[PostResponse])
 async def get_pending_posts(db: Session = Depends(get_db)):
-    posts = db.query(Post).filter(Post.status == PostStatus.PENDING).all()
+    posts = (
+        db.query(Post)
+        .filter(Post.status == PostStatus.PENDING)
+        .order_by(Post.created_at.desc())
+        .all()
+    )
     return [_post_to_response(p) for p in posts]
 
 
@@ -271,7 +276,7 @@ async def list_posts(status: Optional[PostStatus] = None, db: Session = Depends(
     query = db.query(Post)
     if status:
         query = query.filter(Post.status == status)
-    posts = query.order_by(Post.created_at.desc()).limit(50).all()
+    posts = query.order_by(Post.created_at.desc()).limit(200).all()
     return [_post_to_response(p) for p in posts]
 
 
