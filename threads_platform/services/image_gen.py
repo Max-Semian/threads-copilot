@@ -36,7 +36,21 @@ class ImageGenerator:
             resp.raise_for_status()
             logger.info(f"Image synced to API for post {post_id}: {resp.json()}")
         except Exception as e:
-            logger.warning(f"Failed to sync image to API for post {post_id}: {e}")
+            logger.error(f"Failed to sync image to API for post {post_id}: {e}")
+
+    def resync_from_disk(self, post_id: int, image_path: str) -> bool:
+        """Re-upload a local PNG file to the API. Returns True if OK."""
+        try:
+            with open(image_path, "rb") as f:
+                img_bytes = f.read()
+            self._sync_to_api(post_id, img_bytes)
+            return True
+        except FileNotFoundError:
+            logger.error(f"Cannot resync — file not found on disk: {image_path}")
+            return False
+        except Exception as e:
+            logger.error(f"Resync failed for post {post_id} from {image_path}: {e}")
+            return False
 
     def generate(self, prompt: str, post_id: int) -> Optional[str]:
         """

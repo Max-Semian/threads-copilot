@@ -11,7 +11,9 @@ Telegram bot for post review workflow.
 import asyncio
 import json
 import logging
+import os
 from typing import Optional
+import httpx
 
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, BotCommand
 from telegram.ext import (
@@ -518,6 +520,27 @@ class ReviewBot:
             photo_url = post.image_url
             if photo_url.startswith("/"):
                 photo_url = f"{settings.api_base_url}{photo_url}"
+
+            # Check if the file exists on the API server; if not, sync from local disk
+            try:
+                async with httpx.AsyncClient(timeout=5.0) as hc:
+                    head = await hc.head(photo_url, follow_redirects=True)
+                if head.status_code == 404:
+                    # File missing on API — try to re-upload from local bot disk
+                    local_path = f"/frontend/images/{post.id}.png"
+                    if os.path.isfile(local_path):
+                        logger.info(f"Image {post.id}.png missing on API, re-syncing from {local_path}")
+                        from services.image_gen import ImageGenerator
+                        ok = ImageGenerator().resync_from_disk(post.id, local_path)
+                        if ok:
+                            logger.info(f"Resync successful for post {post.id}")
+                        else:
+                            logger.warning(f"Resync failed for post {post.id}, will fall back to text")
+                    else:
+                        logger.warning(f"Local image not found: {local_path}")
+            except Exception as e:
+                logger.warning(f"Image check/resync failed for post {post.id}: {e}")
+
             # Try sending as photo; fall back to text if it fails
             try:
                 if update.callback_query:
