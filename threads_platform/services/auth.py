@@ -20,6 +20,8 @@ PUBLIC_PATHS = [
     "/openapi.json",
     "/posts/upload-image",
     "/images/",
+    "/css/",
+    "/js/",
 ]
 
 security = HTTPBearer(auto_error=False)
