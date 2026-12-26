@@ -34,6 +34,7 @@
 |------|-----------|
 | `index.html` | SPA корень — login screen + app-root + модалки |
 | `css/style.css` | Тёмная тема, сетки, таблицы, формы, адаптив |
+| `js/utils.js` | Общие хелперы: `debounce`, `escapeHtml` (обязателен для чужого текста в `innerHTML`) |
 | `js/api.js` | HTTP-клиент с Bearer-авторизацией, токен в sessionStorage |
 | `js/app.js` | Роутинг по hash (hashchange), инициализация |
 | `js/dashboard.js` | 📊 Dashboard — сводка метрик, последние посты |
@@ -357,6 +358,25 @@ FROM python:3.12-slim
 ---
 
 ## 10. Разработка (локально)
+
+### Весь стек в Docker
+
+```bash
+docker compose up -d --build   # http://localhost
+```
+
+- Нужен `threads_platform/.env`. `API_BEARER_TOKEN` должен отличаться от `change-me`, иначе вход отвечает 503.
+- Новый префикс роутера в `threads_platform/api/` нужно добавить и в `nginx-frontend.conf` (это проверяет тест).
+
+### Тесты
+
+```bash
+cd threads_platform && python -m unittest discover -s tests -t .
+```
+
+Postgres и сеть не нужны.
+
+### Без Docker для API
 
 ```bash
 # Запустить БД и Redis

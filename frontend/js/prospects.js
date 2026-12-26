@@ -48,7 +48,7 @@ const ProspectsModule = {
       const data = await API.get(`/prospects/?${params}`);
       this.renderTable(data);
     } catch (err) {
-      this.container.innerHTML = `<div class="error">Failed to load prospects: ${err.message}</div>`;
+      this.container.innerHTML = `<div class="error">Failed to load prospects: ${Utils.escapeHtml(err.message)}</div>`;
     }
   },
 
@@ -60,7 +60,7 @@ const ProspectsModule = {
 
     const intentBadge = (level) => {
       const colors = { hot: '#f44336', warm: '#ff9800', cold: '#2196f3' };
-      return `<span class="badge" style="background:${colors[level] || '#999'}">${level || '?'}</span>`;
+      return `<span class="badge" style="background:${colors[level] || '#999'}">${Utils.escapeHtml(level || '?')}</span>`;
     };
     const statusLabel = (s) => s || 'new';
 
@@ -73,12 +73,12 @@ const ProspectsModule = {
       const postPreview = (p.trigger_post_text || '').substring(0, 100);
       html += `<tr data-id="${p.id}">
         <td>${p.id}</td>
-        <td><a href="https://threads.net/@${p.username}" target="_blank">@${p.username || '?'}</a><br><small>${p.follower_count || 0} followers</small></td>
+        <td><a href="https://threads.net/@${encodeURIComponent(p.username || '')}" target="_blank" rel="noopener noreferrer">@${Utils.escapeHtml(p.username || '?')}</a><br><small>${p.follower_count || 0} followers</small></td>
         <td><strong>${p.score}</strong></td>
         <td>${intentBadge(p.intent_level)}</td>
-        <td><small>${p.trigger_keyword || ''}<br>${p.trigger_keyword_category || ''}</small></td>
-        <td>${postPreview}...</td>
-        <td>${statusLabel(p.status)}</td>
+        <td><small>${Utils.escapeHtml(p.trigger_keyword)}<br>${Utils.escapeHtml(p.trigger_keyword_category)}</small></td>
+        <td>${Utils.escapeHtml(postPreview)}...</td>
+        <td>${Utils.escapeHtml(statusLabel(p.status))}</td>
         <td>${p.outreach_count || 0}x</td>
         <td class="table-actions">
           <button onclick="ProspectsModule.viewDetail(${p.id})" title="View">👁️</button>

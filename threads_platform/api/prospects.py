@@ -93,6 +93,42 @@ async def prospect_stats(db: Session = Depends(get_db)):
     }
 
 
+@router.get("/export.csv")
+async def export_prospects_csv(
+    status: Optional[str] = Query(None),
+    intent_level: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    query = db.query(Prospect)
+    if status:
+        query = query.filter(Prospect.status == ProspectStatus(status))
+    if intent_level:
+        query = query.filter(Prospect.intent_level == IntentLevel(intent_level))
+
+    prospects = query.order_by(Prospect.score.desc()).all()
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["id", "username", "bio", "follower_count", "trigger_keyword", "category", "score", "intent_level", "status", "outreach_count", "created_at"])
+    for p in prospects:
+        writer.writerow([
+            p.id, p.username, p.bio, p.follower_count,
+            p.trigger_keyword, p.trigger_keyword_category,
+            p.score, p.intent_level.value if p.intent_level else "",
+            p.status.value if p.status else "",
+            p.outreach_count,
+            p.created_at.isoformat() if p.created_at else "",
+        ])
+
+    from fastapi.responses import StreamingResponse
+    output.seek(0)
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=prospects.csv"},
+    )
+
+
 @router.get("/{prospect_id}")
 async def get_prospect(prospect_id: int, db: Session = Depends(get_db)):
     prospect = db.query(Prospect).filter(Prospect.id == prospect_id).first()
@@ -155,39 +191,3 @@ async def update_prospect_status(prospect_id: int, body: dict, db: Session = Dep
 
     db.commit()
     return {"status": "ok", "new_status": prospect.status.value if prospect.status else None}
-
-
-@router.get("/export.csv")
-async def export_prospects_csv(
-    status: Optional[str] = Query(None),
-    intent_level: Optional[str] = Query(None),
-    db: Session = Depends(get_db),
-):
-    query = db.query(Prospect)
-    if status:
-        query = query.filter(Prospect.status == ProspectStatus(status))
-    if intent_level:
-        query = query.filter(Prospect.intent_level == IntentLevel(intent_level))
-
-    prospects = query.order_by(Prospect.score.desc()).all()
-
-    output = io.StringIO()
-    writer = csv.writer(output)
-    writer.writerow(["id", "username", "bio", "follower_count", "trigger_keyword", "category", "score", "intent_level", "status", "outreach_count", "created_at"])
-    for p in prospects:
-        writer.writerow([
-            p.id, p.username, p.bio, p.follower_count,
-            p.trigger_keyword, p.trigger_keyword_category,
-            p.score, p.intent_level.value if p.intent_level else "",
-            p.status.value if p.status else "",
-            p.outreach_count,
-            p.created_at.isoformat() if p.created_at else "",
-        ])
-
-    from fastapi.responses import StreamingResponse
-    output.seek(0)
-    return StreamingResponse(
-        iter([output.getvalue()]),
-        media_type="text/csv",
-        headers={"Content-Disposition": "attachment; filename=prospects.csv"},
-    )
