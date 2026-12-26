@@ -1,5 +1,10 @@
+import logging
+
 from decouple import config
 from dataclasses import dataclass, field
+
+# At INFO httpx logs full request URLs, which carry the Threads/Meta token and the Telegram bot token.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
 @dataclass

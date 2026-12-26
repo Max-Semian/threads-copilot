@@ -13,6 +13,7 @@ import httpx
 from config import settings
 from models.ad_campaign import AdCampaign, CampaignObjective, CampaignStatus
 from db.database import SessionLocal
+from services.http_errors import raise_for_status
 
 logger = logging.getLogger(__name__)
 
@@ -30,19 +31,19 @@ class AdsManager:
 
     def _get(self, path: str, params: dict = None) -> dict:
         resp = self.client.get(f"{META_GRAPH_URL}/{path}", params=params or {})
-        resp.raise_for_status()
+        raise_for_status(resp)
         return resp.json()
 
     def _post(self, path: str, data: dict = None) -> dict:
         data = data or {}
         data["access_token"] = self.token
         resp = self.client.post(f"{META_GRAPH_URL}/{path}", data=data)
-        resp.raise_for_status()
+        raise_for_status(resp)
         return resp.json()
 
     def _delete(self, path: str) -> dict:
         resp = self.client.delete(f"{META_GRAPH_URL}/{path}", params={"access_token": self.token})
-        resp.raise_for_status()
+        raise_for_status(resp)
         return resp.json()
 
     def create_campaign(self, name: str, objective: CampaignObjective, budget_daily: float,

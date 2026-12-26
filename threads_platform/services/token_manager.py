@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from models.token import Token
 from db.database import SessionLocal
 from config import settings
+from services.http_errors import raise_for_status
 import httpx
 
 logger = logging.getLogger(__name__)
@@ -40,7 +41,7 @@ class TokenManager:
             "code": code,
         }
         resp = httpx.post(THREADS_TOKEN_URL, data=params)
-        resp.raise_for_status()
+        raise_for_status(resp)
         return resp.json()  # {access_token, user_id}
 
     def exchange_for_long_lived(self, short_lived_token: str) -> dict:
@@ -51,7 +52,7 @@ class TokenManager:
             "access_token": short_lived_token,
         }
         resp = httpx.get(THREADS_REFRESH_URL, params=params)
-        resp.raise_for_status()
+        raise_for_status(resp)
         return resp.json()  # {access_token, expires_in}
 
     def refresh_token(self, current_token: str) -> dict:
@@ -61,7 +62,7 @@ class TokenManager:
             "access_token": current_token,
         }
         resp = httpx.get(THREADS_REFRESH_URL, params=params)
-        resp.raise_for_status()
+        raise_for_status(resp)
         return resp.json()  # {access_token, expires_in}
 
     def save_token(self, access_token: str, expires_in: int, user_id: str = "default", scopes: list = None):

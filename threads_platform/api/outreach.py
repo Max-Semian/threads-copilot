@@ -58,11 +58,7 @@ async def send_reply(body: dict, db: Session = Depends(get_db)):
     # Post reply via Threads API
     client = ThreadsClient(token)
     try:
-        import asyncio
-        async def _post():
-            return await client.reply_to_post(prospect.trigger_post_id, reply_text)
-
-        threads_reply_id = asyncio.run(_post())
+        threads_reply_id = await client.reply_to_post(prospect.trigger_post_id, reply_text)
 
         # Update records
         outreach.status = OutreachStatus.SENT
