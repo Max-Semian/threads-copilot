@@ -32,10 +32,10 @@ async function renderLeads() {
             ${leads.map(l => `
               <tr>
                 <td>${l.id}</td>
-                <td><span class="badge badge-blue">${l.source || '—'}</span></td>
-                <td>${l.username || '—'}</td>
-                <td>${(l.trigger_text || '').slice(0, 40)}</td>
-                <td><span class="badge ${statusBadge(l.status)}">${l.status || 'new'}</span></td>
+                <td><span class="badge badge-blue">${Utils.escapeHtml(l.source || '—')}</span></td>
+                <td>${Utils.escapeHtml(l.username || '—')}</td>
+                <td>${Utils.escapeHtml((l.trigger_text || '').slice(0, 40))}</td>
+                <td><span class="badge ${statusBadge(l.status)}">${Utils.escapeHtml(l.status || 'new')}</span></td>
                 <td>${l.created_at ? new Date(l.created_at).toLocaleDateString() : '—'}</td>
                 <td>
                   <select class="lead-status-select" data-id="${l.id}" onchange="updateLeadStatus(this)">
@@ -53,7 +53,7 @@ async function renderLeads() {
       </div>`}
     `;
   } catch (e) {
-    el.innerHTML = `<div class="empty-state">❌ ${e.message}</div>`;
+    el.innerHTML = `<div class="empty-state">❌ ${Utils.escapeHtml(e.message)}</div>`;
   }
 }
 

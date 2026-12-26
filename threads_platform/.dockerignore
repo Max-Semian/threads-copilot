@@ -1,0 +1,7 @@
+# Local-only files: secrets come from env_file, dependencies from requirements.txt
+.env
+.env.*
+venv/
+.venv/
+**/__pycache__/
+*.log

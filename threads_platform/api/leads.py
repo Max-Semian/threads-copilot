@@ -1,8 +1,11 @@
 import logging
 import csv
+from datetime import datetime
 from io import StringIO
+from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from db.database import get_db
@@ -12,7 +15,23 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/leads", tags=["leads"])
 
 
-@router.get("/", response_model=list)
+class LeadResponse(BaseModel):
+    id: int
+    source: LeadSource
+    threads_user_id: Optional[str] = None
+    username: Optional[str] = None
+    post_id: Optional[int] = None
+    trigger_text: Optional[str] = None
+    status: Optional[LeadStatus] = None
+    notes: Optional[str] = None
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
+
+
+@router.get("/", response_model=List[LeadResponse])
 async def list_leads(
     status: LeadStatus = None,
     limit: int = Query(50, ge=1, le=200),

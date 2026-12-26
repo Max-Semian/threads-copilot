@@ -3,6 +3,7 @@ from typing import Optional
 from urllib.parse import urlencode
 import httpx
 from config import settings
+from services.http_errors import raise_for_status
 
 logger = logging.getLogger(__name__)
 
@@ -30,7 +31,7 @@ class ThreadsClient:
                     f"{THREADS_GRAPH_URL}/me",
                     params={"access_token": self.access_token},
                 )
-                resp.raise_for_status()
+                raise_for_status(resp)
                 data = resp.json()
                 self._user_id = data.get("id", "")
                 logger.info(f"Resolved user ID: {self._user_id}")
@@ -46,7 +47,7 @@ class ThreadsClient:
         params = params or {}
         params["access_token"] = self.access_token
         resp = await self.client.get(f"{THREADS_GRAPH_URL}/{path}", params=params)
-        resp.raise_for_status()
+        raise_for_status(resp)
         return resp.json()
 
     async def _post(self, path: str, data: dict = None) -> dict:
@@ -64,10 +65,10 @@ class ThreadsClient:
                 "Meta API %s %s failed: status=%s body=%s",
                 resp.request.method, url, resp.status_code, resp.text,
             )
-        resp.raise_for_status()
+        raise_for_status(resp)
         return resp.json()
 
-    async def create_text_container(self, text: str) -> str:
+    async def create_text_container(self, text: str, reply_to_id: Optional[str] = None) -> str:
         if not text or not text.strip():
             raise ValueError("Text content is empty — cannot create a TEXT container without text.")
         uid = await self.user_id
@@ -75,6 +76,8 @@ class ThreadsClient:
             "media_type": "TEXT",
             "text": text[:settings.text_post_limit],
         }
+        if reply_to_id:
+            data["reply_to_id"] = reply_to_id
         result = await self._post(f"{uid}/threads", data=data)
         return result.get("id")
 
@@ -151,16 +154,13 @@ class ThreadsClient:
 
     async def reply_to_post(self, post_id: str, message: str) -> str:
         """
-        Post a reply to a Threads post.
-        POST /{post_id}/replies
+        Post a reply to a Threads post: create a text container with
+        reply_to_id, then publish it.
 
         Returns the reply's threads ID.
         """
-        data = {
-            "message": message[:500],
-        }
-        result = await self._post(f"{post_id}/replies", data=data)
-        return result.get("id")
+        container_id = await self.create_text_container(message, reply_to_id=post_id)
+        return await self.publish_container(container_id)
 
     async def search_posts(self, keyword: str, limit: int = 50) -> list[dict]:
         """
